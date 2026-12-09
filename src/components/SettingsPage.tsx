@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Cloud,
+  CloudOff,
   Database,
   Download,
   Eye,
@@ -9,6 +11,7 @@ import {
   FileText,
   KeyRound,
   Lock,
+  LogOut,
   Palette,
   PenTool,
   RefreshCw,
@@ -18,6 +21,7 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
+import { User } from 'firebase/auth';
 import { APP_VERSION, CURRENT_RELEASE_TAG } from '../appUpdate';
 import { getStrings } from '../i18n';
 import { COLLECTION_TAGS, NOTE_COLORS } from '../storage';
@@ -48,6 +52,13 @@ interface SettingsPageProps {
   onClearTrash: () => void;
   onResetAll: () => void;
   onCheckUpdate: () => Promise<void>;
+  cloudUser: User | null;
+  cloudConnecting: boolean;
+  cloudSyncing: boolean;
+  cloudLastSyncedAt: number | null;
+  onConnectCloud: () => Promise<void>;
+  onSyncCloudNow: () => Promise<void>;
+  onDisconnectCloud: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -67,6 +78,13 @@ export function SettingsPage({
   onClearTrash,
   onResetAll,
   onCheckUpdate,
+  cloudUser,
+  cloudConnecting,
+  cloudSyncing,
+  cloudLastSyncedAt,
+  onConnectCloud,
+  onSyncCloudNow,
+  onDisconnectCloud,
   onClose,
 }: SettingsPageProps) {
   const t = getStrings(settings.language);
@@ -769,6 +787,147 @@ export function SettingsPage({
 
           {activeTab === 'backup' && (
             <>
+              <div className="kagoz-settings-card">
+                <div className="kagoz-settinggroup">
+                  <h3>{t.cloudBackupHeading}</h3>
+                  <div className="kagoz-cloudcard">
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            color: 'var(--ink)',
+                          }}
+                        >
+                          {cloudUser ? (
+                            <Cloud size={15} strokeWidth={2} />
+                          ) : (
+                            <CloudOff size={15} strokeWidth={1.8} />
+                          )}
+                          <span
+                            style={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {cloudUser
+                              ? cloudUser.email ||
+                                cloudUser.displayName ||
+                                'Google Account'
+                              : t.cloudBackupHeading}
+                          </span>
+                        </div>
+                        <small
+                          style={{
+                            display: 'block',
+                            marginTop: 4,
+                            fontSize: 12,
+                            color: 'var(--muted)',
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {cloudUser
+                            ? t.cloudBackupOnDesc
+                            : t.cloudBackupOffDesc}
+                        </small>
+                        {cloudUser && cloudLastSyncedAt && (
+                          <small
+                            style={{
+                              display: 'block',
+                              marginTop: 4,
+                              fontSize: 11,
+                              color: 'var(--accent)',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {t.cloudLastSynced(
+                              new Date(cloudLastSyncedAt).toLocaleTimeString()
+                            )}
+                          </small>
+                        )}
+                      </div>
+                      {cloudUser && (
+                        <span className="kagoz-lockbadge on">
+                          {t.cloudConnectedBadge}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="kagoz-setting-actions">
+                      {cloudUser ? (
+                        <>
+                          <button
+                            type="button"
+                            className="kagoz-secondary"
+                            disabled={cloudSyncing}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                            onClick={() => void onSyncCloudNow()}
+                          >
+                            <RefreshCw size={14} strokeWidth={1.8} />
+                            <span>
+                              {cloudSyncing ? t.cloudSyncing : t.cloudSyncNow}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="kagoz-secondary"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                            onClick={() => void onDisconnectCloud()}
+                          >
+                            <LogOut size={14} strokeWidth={1.8} />
+                            <span>{t.cloudDisconnect}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="kagoz-primary"
+                          disabled={cloudConnecting}
+                          style={{ width: '100%', justifyContent: 'center' }}
+                          onClick={() => void onConnectCloud()}
+                        >
+                          <Cloud size={15} strokeWidth={2} />
+                          <span>
+                            {cloudConnecting
+                              ? t.cloudConnecting
+                              : t.cloudConnectBtn}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="kagoz-settingrow">
+                    <div>
+                      {t.deviceAutoBackupLabel}
+                      <small>{t.deviceAutoBackupDesc}</small>
+                    </div>
+                    <span className="kagoz-lockbadge on">
+                      {t.cloudConnectedBadge}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
                   <h3>{t.backupHeading}</h3>

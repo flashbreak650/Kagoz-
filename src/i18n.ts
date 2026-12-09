@@ -200,8 +200,26 @@ export interface KagozStrings {
   updateSafeNote: string;
   updateLater: string;
   updateDetails: string;
+  updateBackShort: string;
+  updateDetailsTitle: string;
+  updateApkSizeLabel: string;
+  updateReleaseDateLabel: string;
+  updateSizeNote: string;
+  updateChangelogFull: string;
   updateNowNative: string;
   updateNowWeb: string;
+  cloudBackupHeading: string;
+  cloudBackupOnDesc: string;
+  cloudBackupOffDesc: string;
+  cloudConnectBtn: string;
+  cloudConnecting: string;
+  cloudSyncNow: string;
+  cloudSyncing: string;
+  cloudDisconnect: string;
+  cloudConnectedBadge: string;
+  cloudLastSynced: (time: string) => string;
+  deviceAutoBackupLabel: string;
+  deviceAutoBackupDesc: string;
 
   // Toasts & Dialogs
   toastPinned: string;
@@ -247,6 +265,11 @@ export interface KagozStrings {
   toastAttachmentRemoved: string;
   toastAlreadyLatest: string;
   toastUpdateCheckFailed: string;
+  toastCloudRestored: (count: number) => string;
+  toastCloudSynced: string;
+  toastCloudSignInFailed: string;
+  toastCloudDisconnected: string;
+  toastDeviceRestored: (count: number) => string;
 
   confirmDeleteTitle: string;
   confirmDeleteMsg: string;
@@ -465,14 +488,36 @@ const BN: KagozStrings = {
   updateKicker: 'নতুন সংস্করণ প্রস্তুত',
   updateNewLabel: 'নতুন',
   updateCurrentLabel: 'বর্তমান',
-  updateSizeLabel: 'সাইজ',
+  updateSizeLabel: 'APK সাইজ',
   updateWhatsNew: 'এই আপডেটে যা থাকছে',
   updateSafeNote:
-    'আপডেট ইনস্টল করলে আপনার সংরক্ষিত সব নোট, ছবি, ভয়েস ও সেটিংস অক্ষত থাকবে।',
+    'আপডেট বা পুনরায় ইনস্টল করলেও আপনার অটো ব্যাকআপ ও সংরক্ষিত নোট নিরাপদ থাকবে।',
   updateLater: 'পরে করব',
   updateDetails: 'বিস্তারিত',
+  updateBackShort: 'সংক্ষিপ্ত দেখুন',
+  updateDetailsTitle: 'আপডেটের সম্পূর্ণ বিবরণ',
+  updateApkSizeLabel: 'ডাউনলোড (APK)',
+  updateReleaseDateLabel: 'প্রকাশের তারিখ',
+  updateSizeNote:
+    'ডাউনলোড করা APK ফাইল কম্প্রেস করা থাকে, তাই ফোনে ইনস্টল হওয়ার পর সিস্টেম কিছুটা বড় সাইজ দেখায়।',
+  updateChangelogFull: 'নতুন সংস্করণের সম্পূর্ণ পরিবর্তনসমূহ',
   updateNowNative: 'এখনই আপডেট করুন',
   updateNowWeb: 'APK ডাউনলোড করুন',
+  cloudBackupHeading: 'অটো ক্লাউড ও ডিভাইস ব্যাকআপ',
+  cloudBackupOnDesc:
+    'আপনার সব নোট ও সেটিংস স্বয়ংক্রিয়ভাবে ক্লাউডে সেভ হচ্ছে—অ্যাপ মুছে আবার ইনস্টল করলেও সব ফিরে পাবেন।',
+  cloudBackupOffDesc:
+    'Google দিয়ে একবার যুক্ত হলে অ্যাপ আনইনস্টল করে পুনরায় ইনস্টল করলেও সব নোট অটো ফিরে আসবে।',
+  cloudConnectBtn: 'Google দিয়ে অটো ব্যাকআপ চালু করুন',
+  cloudConnecting: 'যুক্ত হচ্ছে...',
+  cloudSyncNow: 'এখনই সিঙ্ক করুন',
+  cloudSyncing: 'সিঙ্ক হচ্ছে...',
+  cloudDisconnect: 'লগ আউট',
+  cloudConnectedBadge: 'চালু',
+  cloudLastSynced: (time) => `সর্বশেষ সিঙ্ক: ${time}`,
+  deviceAutoBackupLabel: 'ফোন অটো ব্যাকআপ',
+  deviceAutoBackupDesc:
+    'Android ফোনে ব্যাকআপ স্ন্যাপশট স্বয়ংক্রিয়ভাবে সংরক্ষণ করার চেষ্টা করে।',
 
   toastPinned: 'পিন করা হয়েছে',
   toastUnpinned: 'পিন সরানো হয়েছে',
@@ -517,6 +562,11 @@ const BN: KagozStrings = {
   toastAttachmentRemoved: 'সংযুক্তি মুছে ফেলা হয়েছে',
   toastAlreadyLatest: 'আপনি সর্বশেষ ভার্সন ব্যবহার করছেন',
   toastUpdateCheckFailed: 'আপডেট চেক করা যায়নি',
+  toastCloudRestored: (count) => `ক্লাউড অটো ব্যাকআপ থেকে ${count}টি নোট ফিরে এসেছে`,
+  toastCloudSynced: 'ক্লাউডে অটো ব্যাকআপ সম্পন্ন হয়েছে',
+  toastCloudSignInFailed: 'Google সাইন-ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।',
+  toastCloudDisconnected: 'ক্লাউড অ্যাকাউন্ট বিচ্ছিন্ন করা হয়েছে',
+  toastDeviceRestored: (count) => `অটো ব্যাকআপ থেকে ${count}টি নোট রিস্টোর হয়েছে`,
 
   confirmDeleteTitle: 'স্থায়ীভাবে মুছে ফেলবেন?',
   confirmDeleteMsg: 'এই নোট স্থায়ীভাবে মুছে ফেলবেন? মুছলে আর ফেরত পাওয়া যাবে না।',
@@ -737,14 +787,36 @@ const EN: KagozStrings = {
   updateKicker: 'New Version Available',
   updateNewLabel: 'New',
   updateCurrentLabel: 'Current',
-  updateSizeLabel: 'Size',
+  updateSizeLabel: 'APK Size',
   updateWhatsNew: "What's new in this update",
   updateSafeNote:
-    'Installing the update keeps all your saved notes, photos, voice recordings, and settings intact.',
+    'With auto-backup enabled, your saved notes stay protected across updates and app reinstalls.',
   updateLater: 'Later',
   updateDetails: 'Details',
+  updateBackShort: 'Summary',
+  updateDetailsTitle: 'Complete Update Details',
+  updateApkSizeLabel: 'Download (APK)',
+  updateReleaseDateLabel: 'Released',
+  updateSizeNote:
+    'Downloaded APK packages are compressed; Android shows the unpacked app size after installation.',
+  updateChangelogFull: 'Full changelog for this release',
   updateNowNative: 'Update now',
   updateNowWeb: 'Download APK',
+  cloudBackupHeading: 'Auto Cloud & Device Backup',
+  cloudBackupOnDesc:
+    'Your notes and settings auto-sync to your cloud account and restore automatically after reinstall.',
+  cloudBackupOffDesc:
+    'Connect with Google once so all your notes automatically restore even if you delete and reinstall the app.',
+  cloudConnectBtn: 'Enable Auto Cloud Backup with Google',
+  cloudConnecting: 'Connecting...',
+  cloudSyncNow: 'Sync now',
+  cloudSyncing: 'Syncing...',
+  cloudDisconnect: 'Sign out',
+  cloudConnectedBadge: 'Active',
+  cloudLastSynced: (time) => `Last synced: ${time}`,
+  deviceAutoBackupLabel: 'On-Device Auto Snapshot',
+  deviceAutoBackupDesc:
+    'Keeps a local automatic snapshot in device storage on supported Android versions.',
 
   toastPinned: 'Note pinned',
   toastUnpinned: 'Note unpinned',
@@ -789,6 +861,11 @@ const EN: KagozStrings = {
   toastAttachmentRemoved: 'Attachment removed',
   toastAlreadyLatest: 'You are on the latest version',
   toastUpdateCheckFailed: 'Could not check for updates',
+  toastCloudRestored: (count) => `Restored ${count} notes from cloud auto-backup`,
+  toastCloudSynced: 'Cloud auto-backup synced',
+  toastCloudSignInFailed: 'Google sign-in could not be completed',
+  toastCloudDisconnected: 'Signed out of cloud backup',
+  toastDeviceRestored: (count) => `Restored ${count} notes from device auto-backup`,
 
   confirmDeleteTitle: 'Delete forever?',
   confirmDeleteMsg: 'This note will be permanently deleted and cannot be recovered.',

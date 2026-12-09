@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId;
+    }
+
+    function isValidTag(tag) {
+      return tag is string &&
+        tag in ['Personal', 'Work', 'Ideas', 'Journal', 'Study', 'Important'];
+    }
+
+    function isValidSettingsMap(s) {
+      return s is map &&
+        s.keys().hasAll([
+          'language',
+          'theme',
+          'fontSize',
+          'compact',
+          'wordCount',
+          'defaultTag',
+          'defaultTitle',
+          'sort',
+          'lineHeight',
+          'preview',
+          'timestamps',
+          'autosave',
+          'noteColor'
+        ]) &&
+        s.keys().hasOnly([
+          'language',
+          'theme',
+          'fontSize',
+          'compact',
+          'wordCount',
+          'defaultTag',
+          'defaultTitle',
+          'sort',
+          'lineHeight',
+          'preview',
+          'timestamps',
+          'autosave',
+          'noteColor'
+        ]) &&
+        (s.language is string && s.language in ['bn', 'en']) &&
+        (s.theme is string && s.theme in ['light', 'sepia', 'dark']) &&
+        (s.fontSize is string && s.fontSize.size() >= 1 && s.fontSize.size() <= 8) &&
+        (s.compact is bool) &&
+        (s.wordCount is bool) &&
+        isValidTag(s.defaultTag) &&
+        (s.defaultTitle is string && s.defaultTitle.size() <= 120) &&
+        (s.sort is string && s.sort in ['recent', 'oldest', 'az']) &&
+        (s.lineHeight is string && s.lineHeight.size() >= 1 && s.lineHeight.size() <= 8) &&
+        (s.preview is bool) &&
+        (s.timestamps is bool) &&
+        (s.autosave is bool) &&
+        (s.noteColor is string && s.noteColor.size() >= 1 && s.noteColor.size() <= 24);
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'settings', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'email',
+          'displayName',
+          'settings',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        isValidSettingsMap(data.settings) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data, userId, noteId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'body',
+          'tag',
+          'color',
+          'pinned',
+          'archived',
+          'trashed',
+          'clientUpdated',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'body',
+          'tag',
+          'color',
+          'pinned',
+          'archived',
+          'trashed',
+          'clientUpdated',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == noteId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        (data.title is string && data.title.size() <= 300) &&
+        (data.body is string && data.body.size() <= 120000) &&
+        isValidTag(data.tag) &&
+        (data.color is string && data.color.size() >= 1 && data.color.size() <= 24) &&
+        (data.pinned is bool) &&
+        (data.archived is bool) &&
+        (data.trashed is bool) &&
+        (data.clientUpdated is number && data.clientUpdated >= 0) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 3. Private Owner Profile & Settings
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(docId) &&
+        docId == 'profile' &&
+        isValidProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(docId) &&
+        docId == 'profile' &&
+        isValidProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'settings',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+    }
+
+    // 4. Private User Notes
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(noteId) &&
+        isValidNote(incoming(), userId, noteId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(noteId) &&
+        isValidNote(incoming(), userId, noteId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'tag',
+          'color',
+          'pinned',
+          'archived',
+          'trashed',
+          'clientUpdated',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+  }
+}

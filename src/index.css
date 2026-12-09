@@ -1709,6 +1709,83 @@ select option {
   gap: 8px;
 }
 
+.kagoz-update-detailsgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kagoz-update-detailcard {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+}
+
+.kagoz-update-detailcard span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kagoz-update-detailcard strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.kagoz-update-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.kagoz-update-checkitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.kagoz-update-checkdot {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(163, 184, 152, 0.2);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.kagoz-update-banner {
+  background: rgba(163, 184, 152, 0.14);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+  display: grid;
+  gap: 4px;
+}
+
+.kagoz-cloudcard {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 @media (max-width: 480px) {
   .kagoz-update-actions {
     flex-direction: column-reverse;

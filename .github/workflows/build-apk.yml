@@ -29,8 +29,8 @@ jobs:
 
       - name: Install dependencies & build web bundle
         env:
-          VITE_APP_VERSION: '1.5.0'
-          VITE_RELEASE_TAG: 'v1.5.${{ github.run_number }}'
+          VITE_APP_VERSION: '1.6.${{ github.run_number }}'
+          VITE_RELEASE_TAG: 'v1.6.${{ github.run_number }}'
         run: |
           npm install --legacy-peer-deps
           npm run build
@@ -55,7 +55,6 @@ jobs:
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
               '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
               '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
-              '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
               '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
               '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
               '<uses-feature android:name="android.hardware.camera" android:required="false" />',
@@ -70,6 +69,22 @@ jobs:
                   manifest,
                   count=1,
               )
+
+          if 'android:allowBackup=' not in manifest:
+              manifest = re.sub(
+                  r"(<application\b)",
+                  r'\1 android:allowBackup="true"',
+                  manifest,
+                  count=1,
+              )
+          if 'android:hasFragileUserData=' not in manifest:
+              manifest = re.sub(
+                  r"(<application\b)",
+                  r'\1 android:hasFragileUserData="true"',
+                  manifest,
+                  count=1,
+              )
+
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(manifest)
 
@@ -79,7 +94,7 @@ jobs:
 
           run_num = int("${{ github.run_number }}")
           gradle = re.sub(r"versionCode\s+\d+", f"versionCode {10 + run_num}", gradle)
-          gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.5.0"', gradle)
+          gradle = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.6.{run_num}"', gradle)
           with open(gradle_path, "w", encoding="utf-8") as f:
               f.write(gradle)
           PY
@@ -182,13 +197,14 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.${{ github.run_number }}
-          name: KAGOZ v1.5.${{ github.run_number }}
+          tag_name: v1.6.${{ github.run_number }}
+          name: KAGOZ v1.6.${{ github.run_number }}
           body: |
-            - নোটে যেকোনো লিংক পেস্ট করলে ক্লিক করলেই সরাসরি ওপেন হবে (প্রিভিউ ও এডিটরের নিচে)
-            - কোড পেস্ট করলে স্বয়ংক্রিয়ভাবে সিনট্যাক্স হাইলাইট ও কপি বাটন দেখাবে
-            - সেটিংস থেকে আলাদা পারমিশন অংশ সরিয়ে ভয়েস, ক্যামেরা ও গ্যালারি বাটন চাপলে জাস্ট-ইন-টাইম পারমিশন চাইবে
-            - সেটিংস পাতায় বাংলা ও ইংরেজি ভাষা পরিবর্তনের অপশন যোগ করা হয়েছে
+            - অ্যাপের ভার্সন ও APK সাইজ সব জায়গায় (ইনস্টলার, সেটিংস ও আপডেট পপ-আপ) হুবহু মিলিয়ে ঠিক করা হয়েছে
+            - আপডেট পপ-আপের ভেতরেই সুন্দর ডিজাইনে সম্পূর্ণ "বিস্তারিত" ভিউ যোগ করা হয়েছে (বাইরের লিংক ছাড়াই সব পড়া যাবে)
+            - Firebase ক্লাউড ও ডিভাইস অটো ব্যাকআপ সিস্টেম—অ্যাপ মুছে আবার ইনস্টল করলেও নোট অটো ফিরে আসবে
+            - নোটে যেকোনো লিংক পেস্ট করলে ক্লিকেই ওপেন হবে এবং কোড পেস্ট করলে সিনট্যাক্স হাইলাইট দেখাবে
+            - সেটিংসে বাংলা ও ইংরেজি ভাষা পরিবর্তনের সুবিধা এবং জাস্ট-ইন-টাইম ক্যামেরা, গ্যালারি ও ভয়েস পারমিশন
           files: KAGOZ.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

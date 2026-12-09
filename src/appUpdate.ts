@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 const GITHUB_REPO = 'flashbreak650/Kagoz-';
 const DISMISSED_TAG_KEY = 'kagoz.dismissedUpdateTag';
 
-export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.5.0';
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.6.0';
 export const CURRENT_RELEASE_TAG =
   import.meta.env.VITE_RELEASE_TAG || `v${APP_VERSION}`;
 
@@ -56,7 +56,7 @@ export function setDismissedUpdateTag(tag: string): void {
 
 function formatSizeMb(bytes?: number): string {
   if (!bytes || bytes <= 0) return '';
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function parseReleaseBody(body: unknown): string[] {
@@ -66,8 +66,7 @@ function parseReleaseBody(body: unknown): string[] {
   return body
     .split('\n')
     .map((line) => line.replace(/^\s*[-*•#]+\s*/, '').trim())
-    .filter((line) => line.length > 0)
-    .slice(0, 6);
+    .filter((line) => line.length > 0);
 }
 
 export async function fetchLatestRelease(
@@ -152,5 +151,13 @@ export async function fetchLatestRelease(
 export async function openUpdateDownload(url: string): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     await Browser.open({ url });
+    return;
   }
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }

@@ -14,6 +14,20 @@ import {
   fetchLatestRelease,
   setDismissedUpdateTag,
 } from './appUpdate';
+import { User } from 'firebase/auth';
+import {
+  saveDeviceAutoBackup,
+  tryRestoreDeviceAutoBackup,
+} from './autoBackup';
+import {
+  deleteNoteFromCloud,
+  pullAndMergeCloudBackup,
+  signInForCloudBackup,
+  signOutFromCloudBackup,
+  subscribeCloudAuth,
+  syncProfileToCloud,
+  upsertNoteToCloud,
+} from './cloudSync';
 import { exportBlobFile } from './fileExport';
 import { getStrings } from './i18n';
 import {
@@ -81,11 +95,26 @@ export default function App() {
     null
   );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudAuthReady, setCloudAuthReady] = useState(false);
+  const [cloudConnecting, setCloudConnecting] = useState(false);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudLastSyncedAt, setCloudLastSyncedAt] = useState<number | null>(
+    null
+  );
 
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const autoUpdateCheckedRef = useRef(false);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const syncedNoteTimestampsRef = useRef<Map<string, number>>(new Map());
+  const syncedSettingsSnapshotRef = useRef<string>('');
+  const initialCloudPulledUidRef = useRef<string | null>(null);
+  const deviceRestoreCheckedRef = useRef(false);
 
   const t = useMemo(() => getStrings(settings.language), [settings.language]);
 
@@ -96,7 +125,7 @@ export default function App() {
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg(null);
-    }, 2000);
+    }, 2200);
   }, []);
 
   useEffect(() => {
@@ -116,6 +145,141 @@ export default function App() {
       settings.lineHeight
     );
   }, [settings]);
+
+  // On fresh install, silently check Documents/KAGOZ/kagoz-auto-backup.json
+  useEffect(() => {
+    if (deviceRestoreCheckedRef.current) return;
+    deviceRestoreCheckedRef.current = true;
+    const hasSavedNotes = Boolean(localStorage.getItem('kagoz.notes'));
+    if (hasSavedNotes) return;
+
+    void tryRestoreDeviceAutoBackup().then((restored) => {
+      if (!restored || restored.notes.length === 0) return;
+      setNotes(restored.notes);
+      if (restored.settings) {
+        setSettings(restored.settings);
+      }
+      showToast(t.toastDeviceRestored(restored.restoredCount));
+    });
+  }, [showToast, t]);
+
+  // Subscribe to Firebase Auth readiness
+  useEffect(() => {
+    return subscribeCloudAuth((user) => {
+      setCloudUser(user);
+      setCloudAuthReady(true);
+      if (!user) {
+        initialCloudPulledUidRef.current = null;
+        syncedNoteTimestampsRef.current.clear();
+        syncedSettingsSnapshotRef.current = '';
+      }
+    });
+  }, []);
+
+  const runCloudPullAndMerge = useCallback(
+    async (user: User, silent = false) => {
+      setCloudSyncing(true);
+      try {
+        const result = await pullAndMergeCloudBackup(
+          user,
+          notesRef.current,
+          settingsRef.current
+        );
+        const snapMap = new Map<string, number>();
+        result.mergedNotes.forEach((n) => snapMap.set(n.id, n.updated));
+        syncedNoteTimestampsRef.current = snapMap;
+        syncedSettingsSnapshotRef.current = JSON.stringify(
+          result.mergedSettings
+        );
+        setNotes(result.mergedNotes);
+        setSettings(result.mergedSettings);
+        setCloudLastSyncedAt(Date.now());
+        if (result.restoredCount > 0) {
+          showToast(t.toastCloudRestored(result.restoredCount));
+        } else if (!silent) {
+          showToast(t.toastCloudSynced);
+        }
+      } catch {
+        if (!silent) {
+          showToast(t.toastCloudSignInFailed);
+        }
+      } finally {
+        setCloudSyncing(false);
+      }
+    },
+    [showToast, t]
+  );
+
+  // Automatically restore & sync once when authenticated user boots app
+  useEffect(() => {
+    if (!cloudAuthReady || !cloudUser) return;
+    if (initialCloudPulledUidRef.current === cloudUser.uid) return;
+    initialCloudPulledUidRef.current = cloudUser.uid;
+    void runCloudPullAndMerge(cloudUser, true);
+  }, [cloudAuthReady, cloudUser, runCloudPullAndMerge]);
+
+  // Debounced automatic backup (Device Snapshot + Incremental Cloud Sync)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void saveDeviceAutoBackup(notes, settings);
+
+      if (!cloudAuthReady || !cloudUser || !cloudUser.emailVerified) return;
+      if (initialCloudPulledUidRef.current !== cloudUser.uid) return;
+
+      const changedNotes = notes.filter(
+        (n) => syncedNoteTimestampsRef.current.get(n.id) !== n.updated
+      );
+      const settingsJson = JSON.stringify(settings);
+      const settingsChanged = settingsJson !== syncedSettingsSnapshotRef.current;
+
+      if (changedNotes.length === 0 && !settingsChanged) return;
+
+      void (async () => {
+        try {
+          if (settingsChanged) {
+            await syncProfileToCloud(cloudUser, settings);
+            syncedSettingsSnapshotRef.current = settingsJson;
+          }
+          if (changedNotes.length > 0) {
+            await Promise.all(
+              changedNotes.map(async (n) => {
+                await upsertNoteToCloud(cloudUser.uid, n);
+                syncedNoteTimestampsRef.current.set(n.id, n.updated);
+              })
+            );
+          }
+          setCloudLastSyncedAt(Date.now());
+        } catch {
+          // Will retry on next edit or manual sync
+        }
+      })();
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [notes, settings, cloudAuthReady, cloudUser]);
+
+  const handleConnectCloud = useCallback(async () => {
+    setCloudConnecting(true);
+    try {
+      const user = await signInForCloudBackup();
+      initialCloudPulledUidRef.current = user.uid;
+      await runCloudPullAndMerge(user, false);
+    } catch {
+      showToast(t.toastCloudSignInFailed);
+    } finally {
+      setCloudConnecting(false);
+    }
+  }, [runCloudPullAndMerge, showToast, t]);
+
+  const handleSyncCloudNow = useCallback(async () => {
+    if (!cloudUser) return;
+    await runCloudPullAndMerge(cloudUser, false);
+  }, [cloudUser, runCloudPullAndMerge]);
+
+  const handleDisconnectCloud = useCallback(async () => {
+    await signOutFromCloudBackup();
+    showToast(t.toastCloudDisconnected);
+  }, [showToast, t]);
 
   useEffect(() => {
     if (showSplash || isLocked || autoUpdateCheckedRef.current) return;
@@ -368,6 +532,10 @@ export default function App() {
             void deleteMediaData(a.id);
           });
         }
+        if (cloudUser?.emailVerified) {
+          void deleteNoteFromCloud(cloudUser.uid, id);
+        }
+        syncedNoteTimestampsRef.current.delete(id);
         setNotes((prev) => prev.filter((n) => n.id !== id));
         if (activeId === id) {
           setActiveId(null);
@@ -674,13 +842,16 @@ export default function App() {
       confirmLabel: t.confirmEmptyTrashBtn,
       danger: true,
       onConfirm: () => {
-        notes
-          .filter((n) => n.trashed)
-          .forEach((n) => {
-            n.attachments?.forEach((a) => {
-              void deleteMediaData(a.id);
-            });
+        const trashedList = notes.filter((n) => n.trashed);
+        trashedList.forEach((n) => {
+          n.attachments?.forEach((a) => {
+            void deleteMediaData(a.id);
           });
+          if (cloudUser?.emailVerified) {
+            void deleteNoteFromCloud(cloudUser.uid, n.id);
+          }
+          syncedNoteTimestampsRef.current.delete(n.id);
+        });
         setNotes((prev) => prev.filter((n) => !n.trashed));
         if (activeNote?.trashed) {
           setActiveId(null);
@@ -799,6 +970,13 @@ export default function App() {
             onClearTrash={handleClearTrash}
             onResetAll={handleResetAll}
             onCheckUpdate={handleManualUpdateCheck}
+            cloudUser={cloudUser}
+            cloudConnecting={cloudConnecting}
+            cloudSyncing={cloudSyncing}
+            cloudLastSyncedAt={cloudLastSyncedAt}
+            onConnectCloud={handleConnectCloud}
+            onSyncCloudNow={handleSyncCloudNow}
+            onDisconnectCloud={handleDisconnectCloud}
             onClose={() => setSettingsOpen(false)}
           />
 

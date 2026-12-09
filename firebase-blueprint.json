@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner profile and synchronized KAGOZ notebook settings stored under users/{userId}/private/profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "enum": ["bn", "en"]
+            },
+            "theme": {
+              "type": "string",
+              "enum": ["light", "sepia", "dark"]
+            },
+            "fontSize": {
+              "type": "string",
+              "maxLength": 8
+            },
+            "compact": {
+              "type": "boolean"
+            },
+            "wordCount": {
+              "type": "boolean"
+            },
+            "defaultTag": {
+              "type": "string",
+              "enum": ["Personal", "Work", "Ideas", "Journal", "Study", "Important"]
+            },
+            "defaultTitle": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "sort": {
+              "type": "string",
+              "enum": ["recent", "oldest", "az"]
+            },
+            "lineHeight": {
+              "type": "string",
+              "maxLength": 8
+            },
+            "preview": {
+              "type": "boolean"
+            },
+            "timestamps": {
+              "type": "boolean"
+            },
+            "autosave": {
+              "type": "boolean"
+            },
+            "noteColor": {
+              "type": "string",
+              "maxLength": 24
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "settings", "createdAt", "updatedAt"]
+    },
+    "UserNote": {
+      "title": "UserNote",
+      "description": "Synchronized personal note belonging to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "tag": {
+          "type": "string",
+          "enum": ["Personal", "Work", "Ideas", "Journal", "Study", "Important"]
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "trashed": {
+          "type": "boolean"
+        },
+        "clientUpdated": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "body",
+        "tag",
+        "color",
+        "pinned",
+        "archived",
+        "trashed",
+        "clientUpdated",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private owner profile and synchronized preferences (strictly docId == 'profile')."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/UserNote"
+      },
+      "description": "Private notes synced per user for automatic restore across app reinstall or device changes."
+    }
+  }
+}
