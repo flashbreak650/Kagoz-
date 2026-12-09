@@ -32,9 +32,11 @@ export function UpdateModal({
 }: UpdateModalProps) {
   const t = getStrings(language);
   const [showDetails, setShowDetails] = useState(false);
+  const [downloadTriggered, setDownloadTriggered] = useState(false);
 
   useEffect(() => {
     setShowDetails(false);
+    setDownloadTriggered(false);
   }, [release?.tagName]);
 
   useEffect(() => {
@@ -187,6 +189,32 @@ export function UpdateModal({
           </motion.div>
         )}
 
+        {downloadTriggered && (
+          <div
+            className="kagoz-update-banner"
+            style={{
+              background: 'rgba(163, 184, 152, 0.18)',
+              borderColor: 'var(--accent)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontWeight: 600,
+                color: 'var(--ink)',
+              }}
+            >
+              <Download size={15} strokeWidth={2} />
+              <span>APK ডাউনলোড শুরু হয়েছে</span>
+            </div>
+            <span style={{ fontSize: 11.5, color: 'var(--ink)', lineHeight: 1.5 }}>
+              ডাউনলোড শেষ হলে সরাসরি ইনস্টল করুন। (যদি ফোনের আগের টেস্ট ভার্সনের সাইনিং অমিলের কারণে &quot;package conflicts&quot; বা &quot;App not installed&quot; দেখায়, তবে শুধুমাত্র এই একবার পুরোনো অ্যাপটি আনইনস্টল করে নতুনটি ইনস্টল করুন। স্থায়ী কী যুক্ত থাকায় পরবর্তী সব আপডেট সরাসরি কোনো বাধা ছাড়াই হবে!)
+            </span>
+          </div>
+        )}
+
         <div className="kagoz-update-actions">
           <button
             type="button"
@@ -231,12 +259,14 @@ export function UpdateModal({
                 className="kagoz-primary"
                 style={{ minHeight: 44 }}
                 onClick={() => {
+                  setDownloadTriggered(true);
                   void openUpdateDownload(downloadTarget);
-                  onClose();
                 }}
               >
                 <Download size={15} strokeWidth={2} />
-                <span>{t.updateNowNative}</span>
+                <span>
+                  {downloadTriggered ? 'পুনরায় ডাউনলোড' : t.updateNowNative}
+                </span>
               </button>
             ) : (
               <a
@@ -246,10 +276,12 @@ export function UpdateModal({
                 download="KAGOZ.apk"
                 className="kagoz-primary"
                 style={{ minHeight: 44, textDecoration: 'none' }}
-                onClick={() => onClose()}
+                onClick={() => setDownloadTriggered(true)}
               >
                 <Download size={15} strokeWidth={2} />
-                <span>{t.updateNowWeb}</span>
+                <span>
+                  {downloadTriggered ? 'পুনরায় ডাউনলোড' : t.updateNowWeb}
+                </span>
               </a>
             )}
           </div>

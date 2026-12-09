@@ -36,7 +36,7 @@ import {
 } from '@capacitor/camera';
 import { getStrings } from '../i18n';
 import { CameraModal } from './CameraModal';
-import { DetectedRichExtras, RichNotePreview } from './RichNoteBody';
+import { RichNotePreview } from './RichNoteBody';
 import {
   blobToDataUrl,
   compressImageData,
@@ -214,7 +214,7 @@ export function NoteEditor({
     setDraftBody(note?.body ?? '');
     setDirty(false);
     setShowActions(false);
-    setReadMode(false);
+    setReadMode(Boolean(note?.body && note.body.trim().length > 0));
     setLightbox(null);
   }, [note?.id]);
 
@@ -223,6 +223,14 @@ export function NoteEditor({
     setDraftTitle(note.title);
     setDraftBody(note.body);
   }, [note?.title, note?.body, dirty]);
+
+  useEffect(() => {
+    if (note?.id) {
+      setReadMode(Boolean(note.body && note.body.trim().length > 0));
+    } else {
+      setReadMode(false);
+    }
+  }, [note?.id]);
 
   useLayoutEffect(() => {
     if (!readMode) {
@@ -1210,19 +1218,13 @@ export function NoteEditor({
                 }}
               />
             ) : (
-              <>
-                <textarea
-                  ref={bodyTextareaRef}
-                  className="kagoz-body"
-                  placeholder={t.bodyPlaceholder}
-                  value={draftBody}
-                  onChange={(e) => handleBodyChange(e.target.value)}
-                />
-                <DetectedRichExtras
-                  text={draftBody}
-                  language={settings.language}
-                />
-              </>
+              <textarea
+                ref={bodyTextareaRef}
+                className="kagoz-body"
+                placeholder={t.bodyPlaceholder}
+                value={draftBody}
+                onChange={(e) => handleBodyChange(e.target.value)}
+              />
             )}
 
             {noteAttachments.length > 0 && (

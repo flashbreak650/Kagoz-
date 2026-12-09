@@ -491,7 +491,7 @@ const BN: KagozStrings = {
   updateSizeLabel: 'APK সাইজ',
   updateWhatsNew: 'এই আপডেটে যা থাকছে',
   updateSafeNote:
-    'আপডেট বা পুনরায় ইনস্টল করলেও আপনার অটো ব্যাকআপ ও সংরক্ষিত নোট নিরাপদ থাকবে।',
+    'ক্লাউড ও অটো ব্যাকআপের কারণে আপনার সব নোট ও সেটিংস সবসময় নিরাপদ থাকবে।',
   updateLater: 'পরে করব',
   updateDetails: 'বিস্তারিত',
   updateBackShort: 'সংক্ষিপ্ত দেখুন',
@@ -499,7 +499,7 @@ const BN: KagozStrings = {
   updateApkSizeLabel: 'ডাউনলোড (APK)',
   updateReleaseDateLabel: 'প্রকাশের তারিখ',
   updateSizeNote:
-    'ডাউনলোড করা APK ফাইল কম্প্রেস করা থাকে, তাই ফোনে ইনস্টল হওয়ার পর সিস্টেম কিছুটা বড় সাইজ দেখায়।',
+    'এই সংস্করণে স্থায়ী সাইনিং কী যুক্ত করা হয়েছে, তাই পরবর্তী সব আপডেট সরাসরি অ্যাপের ভেতর থেকেই কোনো প্যাকেজ সংঘাত ছাড়াই আপডেট হবে।',
   updateChangelogFull: 'নতুন সংস্করণের সম্পূর্ণ পরিবর্তনসমূহ',
   updateNowNative: 'এখনই আপডেট করুন',
   updateNowWeb: 'APK ডাউনলোড করুন',

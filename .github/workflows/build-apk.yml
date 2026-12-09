@@ -179,12 +179,11 @@ jobs:
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "Found APK: $UNSIGNED_APK"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          keytool -genkeypair -v \
-            -keystore kagoz-release.keystore \
-            -alias kagoz \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass kagoz1234 -keypass kagoz1234 \
-            -dname "CN=KAGOZ, OU=Mobile, O=KAGOZ, L=Dhaka, C=BD"
+          if [ -f ../kagoz-release.keystore ]; then
+            cp ../kagoz-release.keystore kagoz-release.keystore
+          else
+            echo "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" | base64 -d > kagoz-release.keystore
+          fi
           "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" app-release-aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks kagoz-release.keystore \
@@ -200,11 +199,11 @@ jobs:
           tag_name: v1.6.${{ github.run_number }}
           name: KAGOZ v1.6.${{ github.run_number }}
           body: |
-            - অ্যাপের ভার্সন ও APK সাইজ সব জায়গায় (ইনস্টলার, সেটিংস ও আপডেট পপ-আপ) হুবহু মিলিয়ে ঠিক করা হয়েছে
-            - আপডেট পপ-আপের ভেতরেই সুন্দর ডিজাইনে সম্পূর্ণ "বিস্তারিত" ভিউ যোগ করা হয়েছে (বাইরের লিংক ছাড়াই সব পড়া যাবে)
-            - Firebase ক্লাউড ও ডিভাইস অটো ব্যাকআপ সিস্টেম—অ্যাপ মুছে আবার ইনস্টল করলেও নোট অটো ফিরে আসবে
-            - নোটে যেকোনো লিংক পেস্ট করলে ক্লিকেই ওপেন হবে এবং কোড পেস্ট করলে সিনট্যাক্স হাইলাইট দেখাবে
-            - সেটিংসে বাংলা ও ইংরেজি ভাষা পরিবর্তনের সুবিধা এবং জাস্ট-ইন-টাইম ক্যামেরা, গ্যালারি ও ভয়েস পারমিশন
+            - সম্পূর্ণ ফুল-স্ক্রিন টাইপিং স্পেস — কোনো চারকোনা বর্ডার ছাড়া পুরো স্ক্রিনে পরিষ্কার খাতার মতো লেখার অভিজ্ঞতা
+            - লেখার ভেতর সরাসরি ক্লিকেবল লিংক — আলাদা বক্সে নয়, লেখার ভেতরেই লিঙ্ক কাজ করবে এবং স্ক্রিন ছাড়িয়ে যাবে না
+            - কোড সিনট্যাক্স কালারিং ও কপি সুবিধা
+            - স্বয়ংক্রিয় ক্লাউড ও ডিভাইস ব্যাকআপ — অ্যাপ মুছে আবার ইনস্টল করলেও নোট ফিরে পাওয়ার সুবিধা
+            - স্থায়ী সাইনিং সিকিউরিটি — পরবর্তী সব আপডেট সরাসরি অ্যাপ থেকে কোনো প্যাকেজ সংঘাত ছাড়াই ইনস্টল হবে
           files: KAGOZ.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
