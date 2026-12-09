@@ -28,6 +28,9 @@ jobs:
           java-version: '17'
 
       - name: Install dependencies & build web bundle
+        env:
+          VITE_APP_VERSION: '1.4.0'
+          VITE_RELEASE_TAG: 'v1.4.${{ github.run_number }}'
         run: |
           npm install --legacy-peer-deps
           npm run build
@@ -76,7 +79,7 @@ jobs:
 
           run_num = int("${{ github.run_number }}")
           gradle = re.sub(r"versionCode\s+\d+", f"versionCode {10 + run_num}", gradle)
-          gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.3.0"', gradle)
+          gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.4.0"', gradle)
           with open(gradle_path, "w", encoding="utf-8") as f:
               f.write(gradle)
           PY
@@ -179,14 +182,13 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.${{ github.run_number }}
-          name: KAGOZ v1.3.${{ github.run_number }}
+          tag_name: v1.4.${{ github.run_number }}
+          name: KAGOZ v1.4.${{ github.run_number }}
           body: |
-            KAGOZ Quiet Notepad v1.3.0 — Android APK
-            - Fixed Android APK file downloads & backups (Documents/KAGOZ + Share)
-            - Voice recording, Camera capture, and Photo attachments saved inside notes
-            - Android Camera, Photos, and Microphone permissions support
-            - 21px font option, safe-area sizing, K splash animation, and PIN App Lock
+            - অ্যাপের ভেতরেই নতুন আপডেটের অটো পপ-আপ নোটিফিকেশন যোগ করা হয়েছে
+            - সরাসরি পপ-আপ থেকেই এক ক্লিকে নতুন APK ডাউনলোড ও আপডেট করার সুবিধা
+            - সেটিংসের সম্পর্কে অংশে ম্যানুয়াল আপডেট চেক করার বাটন
+            - ভয়েস নোট, ক্যামেরা ফটো, PDF ও ব্যাকআপ ডাউনলোড আগের চেয়ে আরও নির্ভরযোগ্য
           files: KAGOZ.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

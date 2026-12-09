@@ -13,6 +13,7 @@ import {
   Mic,
   Palette,
   PenTool,
+  RefreshCw,
   RotateCcw,
   Shield,
   Trash2,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Camera as CapacitorCamera } from '@capacitor/camera';
+import { APP_VERSION, CURRENT_RELEASE_TAG } from '../appUpdate';
 import { COLLECTION_TAGS, NOTE_COLORS } from '../storage';
 import { KagozSettings, SettingsTab, SortMode, ThemeMode } from '../types';
 
@@ -42,6 +44,7 @@ interface SettingsPageProps {
   onExportPdf: () => void;
   onClearTrash: () => void;
   onResetAll: () => void;
+  onCheckUpdate: () => Promise<void>;
   onShowToast: (msg: string) => void;
   onClose: () => void;
 }
@@ -74,11 +77,13 @@ export function SettingsPage({
   onExportPdf,
   onClearTrash,
   onResetAll,
+  onCheckUpdate,
   onShowToast,
   onClose,
 }: SettingsPageProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   // Security tab states
   const [securityMode, setSecurityMode] = useState<'change' | 'disable'>('change');
@@ -1047,12 +1052,35 @@ export function SettingsPage({
 
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
-                  <h3>সম্পর্কে</h3>
+                  <h3>সম্পর্কে ও আপডেট</h3>
                   <div className="kagoz-settingrow">
                     <div>
                       KAGOZ Notepad
-                      <small>Version 1.3.0</small>
+                      <small>
+                        Version {APP_VERSION} ({CURRENT_RELEASE_TAG})
+                      </small>
                     </div>
+                    <button
+                      type="button"
+                      className="kagoz-secondary"
+                      disabled={checkingUpdate}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                      onClick={() => {
+                        setCheckingUpdate(true);
+                        void onCheckUpdate().finally(() =>
+                          setCheckingUpdate(false)
+                        );
+                      }}
+                    >
+                      <RefreshCw size={14} strokeWidth={1.8} />
+                      <span>
+                        {checkingUpdate ? 'চেক হচ্ছে...' : 'আপডেট চেক করুন'}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>

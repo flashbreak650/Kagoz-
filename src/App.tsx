@@ -8,6 +8,12 @@ import { SettingsPage } from './components/SettingsPage';
 import { ShareModal } from './components/ShareModal';
 import { Sidebar } from './components/Sidebar';
 import { SplashScreen } from './components/SplashScreen';
+import { UpdateModal } from './components/UpdateModal';
+import {
+  AppReleaseInfo,
+  fetchLatestRelease,
+  setDismissedUpdateTag,
+} from './appUpdate';
 import { exportBlobFile } from './fileExport';
 import {
   clearAllMediaData,
@@ -70,11 +76,15 @@ export default function App() {
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(
     null
   );
+  const [availableUpdate, setAvailableUpdate] = useState<AppReleaseInfo | null>(
+    null
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const autoUpdateCheckedRef = useRef(false);
 
   const showToast = useCallback((message: string) => {
     setToastMsg(message);
@@ -103,6 +113,36 @@ export default function App() {
       settings.lineHeight
     );
   }, [settings]);
+
+  useEffect(() => {
+    if (showSplash || isLocked || autoUpdateCheckedRef.current) return;
+    autoUpdateCheckedRef.current = true;
+    const timer = window.setTimeout(() => {
+      void fetchLatestRelease(false)
+        .then((res) => {
+          if (res.hasUpdate && res.release) {
+            setAvailableUpdate(res.release);
+          }
+        })
+        .catch(() => {
+          // Silent failure when offline
+        });
+    }, 750);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, isLocked]);
+
+  const handleManualUpdateCheck = useCallback(async () => {
+    try {
+      const res = await fetchLatestRelease(true);
+      if (res.hasUpdate && res.release) {
+        setAvailableUpdate(res.release);
+      } else {
+        showToast('আপনি সর্বশেষ ভার্সন ব্যবহার করছেন');
+      }
+    } catch {
+      showToast('আপডেট চেক করা যায়নি');
+    }
+  }, [showToast]);
 
   const counts = useMemo(() => {
     const active = notes.filter((n) => !n.archived && !n.trashed);
@@ -214,7 +254,7 @@ export default function App() {
         e.preventDefault();
         handleCreateNote();
       } else if (e.key === 'Escape') {
-        if (confirmDialog || shareNote) return;
+        if (confirmDialog || shareNote || availableUpdate) return;
         if (settingsOpen) {
           setSettingsOpen(false);
         } else if (mobileMenuOpen) {
@@ -230,6 +270,7 @@ export default function App() {
     isLocked,
     confirmDialog,
     shareNote,
+    availableUpdate,
     settingsOpen,
     mobileMenuOpen,
     mobileEditorOpen,
@@ -757,6 +798,7 @@ export default function App() {
             onExportPdf={() => void handleExportPdf()}
             onClearTrash={handleClearTrash}
             onResetAll={handleResetAll}
+            onCheckUpdate={handleManualUpdateCheck}
             onShowToast={showToast}
             onClose={() => setSettingsOpen(false)}
           />
@@ -768,6 +810,16 @@ export default function App() {
             onExportSingleText={handleExportSingleText}
             onClose={() => setShareNote(null)}
           />
+
+          <AnimatePresence>
+            {availableUpdate && (
+              <UpdateModal
+                release={availableUpdate}
+                onRemindLater={(tagName) => setDismissedUpdateTag(tagName)}
+                onClose={() => setAvailableUpdate(null)}
+              />
+            )}
+          </AnimatePresence>
 
           <ConfirmDialog
             dialog={confirmDialog}
