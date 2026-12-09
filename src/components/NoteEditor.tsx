@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   Download,
+  Eye,
   FileDown,
   Hash,
   Home,
@@ -33,7 +34,9 @@ import {
   CameraResultType,
   CameraSource,
 } from '@capacitor/camera';
+import { getStrings } from '../i18n';
 import { CameraModal } from './CameraModal';
+import { DetectedRichExtras, RichNotePreview } from './RichNoteBody';
 import {
   blobToDataUrl,
   compressImageData,
@@ -132,10 +135,12 @@ export function NoteEditor({
   onShowToast,
   visibleOnMobile,
 }: NoteEditorProps) {
+  const t = getStrings(settings.language);
   const [draftTitle, setDraftTitle] = useState(note?.title ?? '');
   const [draftBody, setDraftBody] = useState(note?.body ?? '');
   const [dirty, setDirty] = useState(false);
   const [showActions, setShowActions] = useState(false);
+  const [readMode, setReadMode] = useState(false);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -186,7 +191,7 @@ export function NoteEditor({
       recordTimerRef.current = null;
     }
     if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current.getTracks().forEach((tr) => tr.stop());
       mediaStreamRef.current = null;
     }
   }, []);
@@ -209,6 +214,7 @@ export function NoteEditor({
     setDraftBody(note?.body ?? '');
     setDirty(false);
     setShowActions(false);
+    setReadMode(false);
     setLightbox(null);
   }, [note?.id]);
 
@@ -219,7 +225,9 @@ export function NoteEditor({
   }, [note?.title, note?.body, dirty]);
 
   useLayoutEffect(() => {
-    syncTextareaHeight();
+    if (!readMode) {
+      syncTextareaHeight();
+    }
   }, [
     syncTextareaHeight,
     draftBody,
@@ -228,6 +236,7 @@ export function NoteEditor({
     settings.lineHeight,
     visibleOnMobile,
     attachmentIdsKey,
+    readMode,
   ]);
 
   useEffect(() => {
@@ -264,6 +273,9 @@ export function NoteEditor({
   };
 
   const insertAtCursor = (snippet: string) => {
+    if (readMode) {
+      setReadMode(false);
+    }
     const el = bodyTextareaRef.current;
     if (!el) {
       handleBodyChange(draftBody + snippet);
@@ -319,7 +331,7 @@ export function NoteEditor({
       createdAt: Date.now(),
     };
     await attachMediaToNote(targetNoteId, attachment, compressed);
-    onShowToast('ছবি নোটে সেভ হয়েছে');
+    onShowToast(t.toastPhotoSaved);
   };
 
   const handleOpenCamera = async () => {
@@ -327,7 +339,7 @@ export function NoteEditor({
     if (Capacitor.isNativePlatform()) {
       try {
         await CapacitorCamera.requestPermissions({
-          permissions: ['camera', 'photos'],
+          permissions: ['camera'],
         });
         const photo = await CapacitorCamera.getPhoto({
           quality: 85,
@@ -341,7 +353,7 @@ export function NoteEditor({
       } catch (err) {
         const msg = err instanceof Error ? err.message.toLowerCase() : '';
         if (!msg.includes('cancel')) {
-          onShowToast('ক্যামেরা চালু করা যায়নি। পারমিশন চেক করুন।');
+          onShowToast(t.toastCameraFailed);
         }
       }
       return;
@@ -387,9 +399,9 @@ export function NoteEditor({
         createdAt: Date.now(),
       };
       await attachMediaToNote(note.id, attachment, compressed);
-      onShowToast('ছবি নোটে সেভ হয়েছে');
+      onShowToast(t.toastPhotoSaved);
     } catch {
-      onShowToast('ছবি সেভ করা যায়নি');
+      onShowToast(t.toastPhotoFailed);
     }
   };
 
@@ -409,7 +421,7 @@ export function NoteEditor({
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      onShowToast('এই ডিভাইসে ভয়েস রেকর্ডিং সাপোর্ট করে না');
+      onShowToast(t.toastVoiceUnsupported);
       return;
     }
 
@@ -428,7 +440,7 @@ export function NoteEditor({
         'audio/ogg',
       ];
       const chosenMime =
-        candidates.find((t) => MediaRecorder.isTypeSupported?.(t)) ?? '';
+        candidates.find((mime) => MediaRecorder.isTypeSupported?.(mime)) ?? '';
       const recorder = chosenMime
         ? new MediaRecorder(stream, { mimeType: chosenMime })
         : new MediaRecorder(stream);
@@ -467,9 +479,9 @@ export function NoteEditor({
             createdAt: Date.now(),
           };
           await attachMediaToNote(targetNoteId, attachment, dataUrl);
-          onShowToast('ভয়েস নোট সেভ হয়েছে');
+          onShowToast(t.toastVoiceSaved);
         } catch {
-          onShowToast('ভয়েস সেভ করা যায়নি');
+          onShowToast(t.toastVoiceFailed);
         }
       };
 
@@ -482,7 +494,7 @@ export function NoteEditor({
     } catch {
       stopRecorderCleanup();
       setRecording(false);
-      onShowToast('মাইক্রোফোন পারমিশন পাওয়া যায়নি');
+      onShowToast(t.toastMicDenied);
     }
   };
 
@@ -498,7 +510,7 @@ export function NoteEditor({
       delete next[attachmentId];
       return next;
     });
-    onShowToast('সংযুক্তি মুছে ফেলা হয়েছে');
+    onShowToast(t.toastAttachmentRemoved);
   };
 
   const wordCount = countWords(draftBody);
@@ -515,7 +527,7 @@ export function NoteEditor({
   return (
     <section
       className={`kagoz-editor ${visibleOnMobile ? 'mobileopen' : ''}`}
-      aria-label="নোট এডিটর ও হোম পেজ"
+      aria-label={t.noteSheet}
     >
       {!note ? (
         <div className="kagoz-home">
@@ -530,7 +542,7 @@ export function NoteEditor({
               onClick={onBackToList}
             >
               <ArrowLeft size={15} strokeWidth={1.8} />
-              <span>নোট তালিকা</span>
+              <span>{t.backToList}</span>
             </button>
           </div>
 
@@ -543,18 +555,15 @@ export function NoteEditor({
             >
               <img
                 src="/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
-                alt="KAGOZ অ্যাপ লোগো"
+                alt="KAGOZ Logo"
               />
             </motion.div>
             <h2>
-              নিজের মতো করে
+              {t.homeHeroTitleTop}
               <br />
-              <i>লিখে রাখুন।</i>
+              <i>{t.homeHeroTitleItalic}</i>
             </h2>
-            <p>
-              একটি নোট বেছে নিন অথবা নতুন পৃষ্ঠা শুরু করুন। আপনার সব লেখা
-              নিরাপদে এই ডিভাইসেই সংরক্ষিত থাকে।
-            </p>
+            <p>{t.homeHeroDesc}</p>
             <div className="kagoz-home-actions">
               <button
                 type="button"
@@ -562,7 +571,7 @@ export function NoteEditor({
                 onClick={onCreateNote}
               >
                 <PenLine size={16} strokeWidth={2} />
-                <span>নতুন নোট লিখুন</span>
+                <span>{t.writeNewNote}</span>
               </button>
             </div>
           </div>
@@ -570,7 +579,7 @@ export function NoteEditor({
           <div className="kagoz-home-grid">
             <div className="kagoz-home-card full">
               <div className="kagoz-home-cardhead">
-                <h3>নোটের হিসাব</h3>
+                <h3>{t.noteSummary}</h3>
                 {counts.trash > 0 && (
                   <button
                     type="button"
@@ -584,7 +593,7 @@ export function NoteEditor({
                     onClick={onClearTrash}
                   >
                     <Trash2 size={13} strokeWidth={1.8} />
-                    <span>ট্র্যাশ খালি করুন ({counts.trash})</span>
+                    <span>{t.emptyTrashCount(counts.trash)}</span>
                   </button>
                 )}
               </div>
@@ -595,7 +604,7 @@ export function NoteEditor({
                   onClick={() => onSelectFilter('All notes')}
                 >
                   <strong>{counts.all}</strong>
-                  <small>সব নোট</small>
+                  <small>{t.allNotes}</small>
                 </button>
                 <button
                   type="button"
@@ -603,7 +612,7 @@ export function NoteEditor({
                   onClick={() => onSelectFilter('Pinned')}
                 >
                   <strong>{counts.pinned}</strong>
-                  <small>পিন করা</small>
+                  <small>{t.pinned}</small>
                 </button>
                 <button
                   type="button"
@@ -611,7 +620,7 @@ export function NoteEditor({
                   onClick={() => onSelectFilter('Archive')}
                 >
                   <strong>{counts.archive}</strong>
-                  <small>আর্কাইভ</small>
+                  <small>{t.archive}</small>
                 </button>
                 <button
                   type="button"
@@ -619,19 +628,19 @@ export function NoteEditor({
                   onClick={() => onSelectFilter('Trash')}
                 >
                   <strong>{counts.trash}</strong>
-                  <small>ট্র্যাশ</small>
+                  <small>{t.trash}</small>
                 </button>
               </div>
             </div>
 
             <div className="kagoz-home-card">
               <div className="kagoz-home-cardhead">
-                <h3>সাম্প্রতিক ও পিন করা নোট</h3>
-                <span>{pinnedAndRecent.length}টি</span>
+                <h3>{t.recentAndPinned}</h3>
+                <span>{t.itemsCount(pinnedAndRecent.length)}</span>
               </div>
               {pinnedAndRecent.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-                  এখনো কোনো নোট নেই। নতুন নোট লিখে শুরু করুন।
+                  {t.noNotesYet}
                 </p>
               ) : (
                 <div className="kagoz-home-notelist">
@@ -675,7 +684,7 @@ export function NoteEditor({
                                 textOverflow: 'ellipsis',
                               }}
                             >
-                              {item.title || 'শিরোনামহীন নোট'}
+                              {item.title || t.untitledNote}
                             </span>
                             {item.pinned && (
                               <Pin
@@ -695,8 +704,10 @@ export function NoteEditor({
                         type="button"
                         className="kagoz-icon"
                         onClick={() => onTrash(item.id)}
-                        title="নোট ডিলিট করুন"
-                        aria-label={`${item.title || 'নোট'} ডিলিট করুন`}
+                        title={t.deleteLabel}
+                        aria-label={t.deleteNoteAria(
+                          item.title || t.untitledNote
+                        )}
                         style={{ width: 32, height: 32, minWidth: 32 }}
                       >
                         <Trash2 size={14} strokeWidth={1.8} />
@@ -709,7 +720,7 @@ export function NoteEditor({
 
             <div className="kagoz-home-card">
               <div className="kagoz-home-cardhead">
-                <h3>পছন্দ ও ব্যাকআপ</h3>
+                <h3>{t.prefsAndBackup}</h3>
               </div>
 
               <div>
@@ -720,7 +731,7 @@ export function NoteEditor({
                     marginBottom: 6,
                   }}
                 >
-                  থিম পরিবর্তন
+                  {t.changeTheme}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {(
@@ -757,16 +768,10 @@ export function NoteEditor({
                     marginBottom: 6,
                   }}
                 >
-                  লেখার আকার
+                  {t.fontSizeLabel}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {[
-                    ['13', 'ছোট'],
-                    ['15', 'মাঝারি'],
-                    ['17', 'বড়'],
-                    ['19', 'অতিরিক্ত বড়'],
-                    ['21', 'বিশাল'],
-                  ].map(([sz, label]) => (
+                  {t.fontSizes.map(([sz, label]) => (
                     <button
                       key={sz}
                       type="button"
@@ -801,7 +806,7 @@ export function NoteEditor({
                   onClick={onExportBackup}
                 >
                   <Download size={14} strokeWidth={1.8} />
-                  <span>ব্যাকআপ ডাউনলোড</span>
+                  <span>{t.downloadBackup}</span>
                 </button>
                 <button
                   type="button"
@@ -814,14 +819,14 @@ export function NoteEditor({
                   onClick={() => onExportPdf()}
                 >
                   <FileDown size={14} strokeWidth={1.8} />
-                  <span>PDF ডাউনলোড</span>
+                  <span>{t.downloadPdf}</span>
                 </button>
               </div>
             </div>
 
             <div className="kagoz-home-card full">
               <div className="kagoz-home-cardhead">
-                <h3>কালেকশনসমূহ</h3>
+                <h3>{t.collections}</h3>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {COLLECTION_TAGS.map((tag) => (
@@ -852,8 +857,8 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-icon kagoz-mobileback"
                 onClick={onBackToList}
-                aria-label="তালিকায় ফিরুন"
-                title="তালিকা"
+                aria-label={t.backToList}
+                title={t.backToList}
               >
                 <ArrowLeft size={18} strokeWidth={1.8} />
               </button>
@@ -861,10 +866,10 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={onGoHome}
-                title="হোম পেজ"
+                title={t.homePage}
               >
                 <Home size={14} strokeWidth={1.8} />
-                <span>হোম</span>
+                <span>{t.homeWord}</span>
               </button>
               <span>/ {note.tag.toUpperCase()}</span>
             </div>
@@ -877,7 +882,7 @@ export function NoteEditor({
                   style={{ padding: '6px 10px', marginRight: 6 }}
                   onClick={handleManualSave}
                 >
-                  সেভ করুন
+                  {t.saveNow}
                 </button>
               ) : (
                 <span
@@ -889,7 +894,7 @@ export function NoteEditor({
                   }}
                 >
                   <Check size={14} strokeWidth={2.2} />
-                  <span>সেভ</span>
+                  <span>{t.saved}</span>
                 </span>
               )}
 
@@ -897,10 +902,10 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => onCopyNote(draftTitle, draftBody)}
-                title="নোট কপি করুন"
+                title={t.copy}
               >
                 <Copy size={14} strokeWidth={1.8} />
-                <span>কপি</span>
+                <span>{t.copy}</span>
               </button>
 
               <button
@@ -909,18 +914,18 @@ export function NoteEditor({
                 onClick={() =>
                   onShareNote({ ...note, title: draftTitle, body: draftBody })
                 }
-                title="নোট শেয়ার করুন"
+                title={t.share}
               >
                 <Share2 size={14} strokeWidth={1.8} />
-                <span>শেয়ার</span>
+                <span>{t.share}</span>
               </button>
 
               <button
                 type="button"
                 className={`kagoz-icon ${note.pinned ? 'active' : ''}`}
                 onClick={() => onTogglePin(note.id)}
-                title="পিন করুন"
-                aria-label="পিন"
+                title={t.pinTitle}
+                aria-label={t.pinTitle}
               >
                 <Pin size={16} strokeWidth={1.8} />
               </button>
@@ -928,8 +933,8 @@ export function NoteEditor({
                 type="button"
                 className={`kagoz-icon ${showActions ? 'active' : ''}`}
                 onClick={() => setShowActions((v) => !v)}
-                title="আরও অপশন"
-                aria-label="আরও"
+                title={t.moreOptions}
+                aria-label={t.moreOptions}
               >
                 <MoreHorizontal size={18} strokeWidth={1.8} />
               </button>
@@ -952,7 +957,7 @@ export function NoteEditor({
                 }}
               >
                 <Copy size={14} strokeWidth={1.8} />
-                <span>নকল করুন</span>
+                <span>{t.duplicate}</span>
               </button>
               <button
                 type="button"
@@ -968,7 +973,7 @@ export function NoteEditor({
                 }}
               >
                 <FileDown size={14} strokeWidth={1.8} />
-                <span>PDF ডাউনলোড</span>
+                <span>{t.downloadPdf}</span>
               </button>
               <button
                 type="button"
@@ -984,7 +989,7 @@ export function NoteEditor({
                 }}
               >
                 <Trash2 size={14} strokeWidth={1.8} />
-                <span>স্থায়ীভাবে মুছুন</span>
+                <span>{t.deleteForever}</span>
               </button>
             </div>
           )}
@@ -1000,7 +1005,7 @@ export function NoteEditor({
                 gap: 10,
               }}
             >
-              <span>এই নোটটি ট্র্যাশে আছে।</span>
+              <span>{t.inTrashNotice}</span>
               <button
                 type="button"
                 className="kagoz-secondary"
@@ -1012,22 +1017,22 @@ export function NoteEditor({
                 onClick={() => onRestore(note.id)}
               >
                 <RotateCcw size={14} strokeWidth={1.8} />
-                <span>ফিরিয়ে আনুন</span>
+                <span>{t.restoreNote}</span>
               </button>
             </div>
           )}
 
           <div
             className="kagoz-writebar no-print"
-            aria-label="লেখার প্রয়োজনীয় টুলস"
+            aria-label={t.tabWriting}
           >
             <div className="kagoz-writegroup">
               <button
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => stepFontSize(-1)}
-                title="লেখা ছোট করুন"
-                aria-label="লেখা ছোট করুন"
+                title={t.smallerText}
+                aria-label={t.smallerText}
               >
                 <Minus size={13} strokeWidth={2} />
                 <span>A</span>
@@ -1037,8 +1042,8 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => stepFontSize(1)}
-                title="লেখা বড় করুন"
-                aria-label="লেখা বড় করুন"
+                title={t.largerText}
+                aria-label={t.largerText}
               >
                 <Plus size={13} strokeWidth={2} />
                 <span>A</span>
@@ -1052,28 +1057,28 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => insertAtCursor('\n• ')}
-                title="বুলেট পয়েন্ট যোগ করুন"
+                title={t.bullet}
               >
                 <List size={14} strokeWidth={1.8} />
-                <span>তালিকা</span>
+                <span>{t.bullet}</span>
               </button>
               <button
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => insertAtCursor('\n[ ] ')}
-                title="চেকলিস্ট যোগ করুন"
+                title={t.checklist}
               >
                 <CheckSquare size={14} strokeWidth={1.8} />
-                <span>কাজ</span>
+                <span>{t.checklist}</span>
               </button>
               <button
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => insertAtCursor('\n———\n')}
-                title="বিভাজক লাইন যোগ করুন"
+                title={t.divider}
               >
                 <SeparatorHorizontal size={14} strokeWidth={1.8} />
-                <span>দাগ</span>
+                <span>{t.divider}</span>
               </button>
               <button
                 type="button"
@@ -1086,31 +1091,31 @@ export function NoteEditor({
                     })} `
                   )
                 }
-                title="বর্তমান সময় যোগ করুন"
+                title={t.timeStamp}
               >
                 <Clock size={14} strokeWidth={1.8} />
-                <span>সময়</span>
+                <span>{t.timeStamp}</span>
               </button>
             </div>
 
             <span className="kagoz-writesep" aria-hidden="true" />
 
-            <div className="kagoz-writegroup" aria-label="ভয়েস ও ছবি">
+            <div className="kagoz-writegroup" aria-label={t.attachmentsTitle}>
               <button
                 type="button"
                 className={`kagoz-toolbtn ${recording ? 'recording' : ''}`}
                 onClick={() => void handleToggleVoiceRecording()}
-                title={recording ? 'রেকর্ডিং থামান' : 'ভয়েস রেকর্ড করুন'}
+                title={t.voice}
               >
                 {recording ? (
                   <>
                     <Square size={13} strokeWidth={2.2} />
-                    <span>{formatDuration(recordSeconds)} থামান</span>
+                    <span>{t.stopRec(formatDuration(recordSeconds))}</span>
                   </>
                 ) : (
                   <>
                     <Mic size={14} strokeWidth={1.8} />
-                    <span>ভয়েস</span>
+                    <span>{t.voice}</span>
                   </>
                 )}
               </button>
@@ -1119,20 +1124,20 @@ export function NoteEditor({
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => void handleOpenCamera()}
-                title="ক্যামেরা দিয়ে ছবি তুলুন"
+                title={t.camera}
               >
                 <Camera size={14} strokeWidth={1.8} />
-                <span>ক্যামেরা</span>
+                <span>{t.camera}</span>
               </button>
 
               <button
                 type="button"
                 className="kagoz-toolbtn"
                 onClick={() => void handlePickPhoto()}
-                title="ফোন থেকে ছবি যোগ করুন"
+                title={t.photo}
               >
                 <ImageIcon size={14} strokeWidth={1.8} />
-                <span>ছবি</span>
+                <span>{t.photo}</span>
               </button>
 
               <input
@@ -1146,12 +1151,12 @@ export function NoteEditor({
 
             <span className="kagoz-writesep" aria-hidden="true" />
 
-            <div className="kagoz-writegroup" aria-label="নোটের রং">
+            <div className="kagoz-writegroup" aria-label={t.defaultNoteColor}>
               {NOTE_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  aria-label={`রং ${c}`}
+                  aria-label={c}
                   className={`kagoz-swatch ${note.color === c ? 'selected' : ''}`}
                   style={{ width: 18, height: 18, backgroundColor: c }}
                   onClick={() => onUpdateNote(note.id, { color: c })}
@@ -1162,33 +1167,69 @@ export function NoteEditor({
 
           <div className="kagoz-sheet">
             <div className="kagoz-sheethead">
-              <span>নোট পাতা</span>
-              <span>নং {String(noteNumber).padStart(2, '0')}</span>
+              <span>{t.noteSheet}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  className={`kagoz-modepill no-print ${readMode ? 'active' : ''}`}
+                  onClick={() => setReadMode((v) => !v)}
+                >
+                  {readMode ? (
+                    <>
+                      <PenLine size={12} strokeWidth={2} />
+                      <span>{t.editView}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={12} strokeWidth={2} />
+                      <span>{t.readView}</span>
+                    </>
+                  )}
+                </button>
+                <span>{t.noteNum(String(noteNumber).padStart(2, '0'))}</span>
+              </div>
             </div>
 
             <input
               ref={titleInputRef}
               className="kagoz-title"
-              placeholder="নোটের একটি নাম দিন..."
+              placeholder={t.titlePlaceholder}
               value={draftTitle}
               onChange={(e) => handleTitleChange(e.target.value)}
             />
 
             <div className="kagoz-rule" />
 
-            <textarea
-              ref={bodyTextareaRef}
-              className="kagoz-body"
-              placeholder="যেকোনো জায়গা থেকে শুরু করুন..."
-              value={draftBody}
-              onChange={(e) => handleBodyChange(e.target.value)}
-            />
+            {readMode ? (
+              <RichNotePreview
+                text={draftBody}
+                language={settings.language}
+                onEditRequest={() => {
+                  setReadMode(false);
+                  window.setTimeout(() => bodyTextareaRef.current?.focus(), 0);
+                }}
+              />
+            ) : (
+              <>
+                <textarea
+                  ref={bodyTextareaRef}
+                  className="kagoz-body"
+                  placeholder={t.bodyPlaceholder}
+                  value={draftBody}
+                  onChange={(e) => handleBodyChange(e.target.value)}
+                />
+                <DetectedRichExtras
+                  text={draftBody}
+                  language={settings.language}
+                />
+              </>
+            )}
 
             {noteAttachments.length > 0 && (
               <div className="kagoz-attachments">
                 <div className="kagoz-attachments-head">
-                  <span>সংযুক্ত ফাইল ও মিডিয়া</span>
-                  <span>{noteAttachments.length}টি</span>
+                  <span>{t.attachmentsTitle}</span>
+                  <span>{t.itemsCount(noteAttachments.length)}</span>
                 </div>
 
                 {photoAttachments.length > 0 && (
@@ -1210,8 +1251,8 @@ export function NoteEditor({
                               type="button"
                               className="kagoz-photo-btn"
                               onClick={() => onExportAttachment(photo.name, src)}
-                              aria-label="ছবি ডাউনলোড করুন"
-                              title="ডাউনলোড"
+                              aria-label={t.downloadLabel}
+                              title={t.downloadLabel}
                             >
                               <Download size={13} strokeWidth={2} />
                             </button>
@@ -1219,8 +1260,8 @@ export function NoteEditor({
                               type="button"
                               className="kagoz-photo-btn"
                               onClick={() => void handleRemoveAttachment(photo.id)}
-                              aria-label="ছবি মুছুন"
-                              title="মুছুন"
+                              aria-label={t.deleteLabel}
+                              title={t.deleteLabel}
                             >
                               <Trash2 size={13} strokeWidth={2} />
                             </button>
@@ -1248,7 +1289,7 @@ export function NoteEditor({
                               }}
                             >
                               <Mic size={14} strokeWidth={1.9} />
-                              <span>ভয়েস নোট #{idx + 1}</span>
+                              <span>{t.voiceMemoLabel(idx + 1)}</span>
                               {typeof voice.durationSec === 'number' && (
                                 <small style={{ color: 'var(--muted)' }}>
                                   ({formatDuration(voice.durationSec)})
@@ -1264,8 +1305,8 @@ export function NoteEditor({
                                 className="kagoz-icon"
                                 style={{ width: 28, height: 28, minWidth: 28 }}
                                 onClick={() => onExportAttachment(voice.name, src)}
-                                aria-label="ভয়েস ডাউনলোড করুন"
-                                title="ডাউনলোড"
+                                aria-label={t.downloadLabel}
+                                title={t.downloadLabel}
                               >
                                 <Download size={14} strokeWidth={1.8} />
                               </button>
@@ -1276,8 +1317,8 @@ export function NoteEditor({
                                 onClick={() =>
                                   void handleRemoveAttachment(voice.id)
                                 }
-                                aria-label="ভয়েস মুছুন"
-                                title="মুছুন"
+                                aria-label={t.deleteLabel}
+                                title={t.deleteLabel}
                               >
                                 <Trash2 size={14} strokeWidth={1.8} />
                               </button>
@@ -1294,7 +1335,7 @@ export function NoteEditor({
 
             <div className="kagoz-sheetfoot">
               <span>KAGOZ</span>
-              <span>{settings.wordCount ? `${wordCount} শব্দ` : ''}</span>
+              <span>{settings.wordCount ? t.wordsCount(wordCount) : ''}</span>
             </div>
           </div>
 
@@ -1309,23 +1350,25 @@ export function NoteEditor({
                 })
               }
             >
-              {COLLECTION_TAGS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {COLLECTION_TAGS.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
                 </option>
               ))}
             </select>
 
             <span className="kagoz-spacer" />
 
-            <span>আপডেট: {new Date(note.updated).toLocaleTimeString()}</span>
+            <span>
+              {t.updatedAt}: {new Date(note.updated).toLocaleTimeString()}
+            </span>
 
             <button
               type="button"
               className="kagoz-icon"
               onClick={() => onToggleArchive(note.id)}
-              title="আর্কাইভ"
-              aria-label="আর্কাইভ"
+              title={t.archiveBtn}
+              aria-label={t.archiveBtn}
             >
               <Archive size={16} strokeWidth={1.8} />
             </button>
@@ -1333,8 +1376,8 @@ export function NoteEditor({
               type="button"
               className="kagoz-icon"
               onClick={() => onTrash(note.id)}
-              title="ট্র্যাশে পাঠান"
-              aria-label="ট্র্যাশ"
+              title={t.trashBtn}
+              aria-label={t.trashBtn}
             >
               <Trash2 size={16} strokeWidth={1.8} />
             </button>
@@ -1343,6 +1386,7 @@ export function NoteEditor({
       )}
 
       <CameraModal
+        language={settings.language}
         open={cameraOpen}
         onCapture={(dataUrl) => {
           setCameraOpen(false);
@@ -1359,7 +1403,7 @@ export function NoteEditor({
           className="kagoz-lightbox no-print"
           role="dialog"
           aria-modal="true"
-          aria-label="ছবি প্রিভিউ"
+          aria-label={lightbox.name}
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightbox(null);
           }}
@@ -1378,14 +1422,14 @@ export function NoteEditor({
                 onClick={() => onExportAttachment(lightbox.name, lightbox.url)}
               >
                 <Download size={14} strokeWidth={1.8} />
-                <span>ডাউনলোড</span>
+                <span>{t.downloadLabel}</span>
               </button>
               <button
                 type="button"
                 className="kagoz-close"
                 style={{ color: '#f4f0e5' }}
                 onClick={() => setLightbox(null)}
-                aria-label="বন্ধ করুন"
+                aria-label={t.closeBtn}
               >
                 <X size={20} strokeWidth={1.8} />
               </button>

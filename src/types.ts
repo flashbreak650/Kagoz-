@@ -1,5 +1,6 @@
 export type ThemeMode = 'light' | 'sepia' | 'dark';
 export type SortMode = 'recent' | 'oldest' | 'az';
+export type AppLanguage = 'bn' | 'en';
 export type SystemFilter = 'All notes' | 'Pinned' | 'Archive' | 'Trash';
 export type CollectionTag = 'Personal' | 'Work' | 'Ideas' | 'Journal' | 'Study' | 'Important';
 export type FilterValue = SystemFilter | CollectionTag;
@@ -29,6 +30,7 @@ export interface Note {
 }
 
 export interface KagozSettings {
+  language: AppLanguage;
   theme: ThemeMode;
   fontSize: string;
   compact: boolean;

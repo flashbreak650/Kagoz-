@@ -1725,6 +1725,200 @@ select option {
   }
 }
 
+/* Rich Links & Code Highlighting */
+.kagoz-modepill {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kagoz-modepill:hover,
+.kagoz-modepill.active {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
+.kagoz-richpreview {
+  min-height: 240px;
+  font: var(--font)/var(--lineHeight) 'DM Sans', 'Noto Sans Bengali', sans-serif;
+  color: var(--ink);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  cursor: text;
+}
+
+.kagoz-richpreview.empty {
+  color: var(--placeholder);
+}
+
+.kagoz-richpara {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.kagoz-inlinelink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+  font-weight: 500;
+}
+
+.kagoz-richextras {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.kagoz-richbox-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 11px 'DM Sans', 'Noto Sans Bengali', sans-serif;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.kagoz-linkslist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kagoz-linkchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kagoz-linkchip:hover {
+  border-color: var(--accent);
+  background: var(--line);
+}
+
+.kagoz-linkchip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kagoz-codeblock {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  background: #1d201c;
+  color: #e9e5da;
+  text-align: left;
+  cursor: default;
+}
+
+[data-theme="light"] .kagoz-codeblock,
+[data-theme="sepia"] .kagoz-codeblock {
+  background: #232622;
+  color: #f0ece1;
+  border-color: #363a33;
+}
+
+.kagoz-codehead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.kagoz-codelang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 0.8px;
+  color: #b7c2aa;
+}
+
+.kagoz-codecopy {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f0ece1;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kagoz-codecopy:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.kagoz-codepre {
+  margin: 0;
+  padding: 13px 14px;
+  overflow-x: auto;
+  font: 13px/1.6 'DM Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+}
+
+.kagoz-codepre .tok-keyword {
+  color: #f29d80;
+  font-weight: 600;
+}
+
+.kagoz-codepre .tok-string {
+  color: #b6d699;
+}
+
+.kagoz-codepre .tok-comment {
+  color: #8f9689;
+  font-style: italic;
+}
+
+.kagoz-codepre .tok-number {
+  color: #e9c47c;
+}
+
+.kagoz-codepre .tok-tag {
+  color: #e68c82;
+}
+
+.kagoz-codepre .tok-attr {
+  color: #93c6d6;
+}
+
+.kagoz-codepre .tok-function {
+  color: #dcd498;
+}
+
+.kagoz-codepre .tok-operator {
+  color: #c5bdb1;
+}
+
 .kagoz-toast {
   position: fixed;
   bottom: 20px;

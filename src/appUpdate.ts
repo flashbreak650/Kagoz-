@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 const GITHUB_REPO = 'flashbreak650/Kagoz-';
 const DISMISSED_TAG_KEY = 'kagoz.dismissedUpdateTag';
 
-export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.4.0';
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.5.0';
 export const CURRENT_RELEASE_TAG =
   import.meta.env.VITE_RELEASE_TAG || `v${APP_VERSION}`;
 

@@ -7,9 +7,11 @@ import {
   MessageCircle,
   X,
 } from 'lucide-react';
-import { Note } from '../types';
+import { getStrings } from '../i18n';
+import { AppLanguage, Note } from '../types';
 
 interface ShareModalProps {
+  language: AppLanguage;
   note: Note | null;
   onCopyNote: (title: string, body: string) => void;
   onExportPdf: (targetNote: Note) => void;
@@ -18,12 +20,15 @@ interface ShareModalProps {
 }
 
 export function ShareModal({
+  language,
   note,
   onCopyNote,
   onExportPdf,
   onExportSingleText,
   onClose,
 }: ShareModalProps) {
+  const t = getStrings(language);
+
   useEffect(() => {
     if (!note) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -35,7 +40,7 @@ export function ShareModal({
 
   if (!note) return null;
 
-  const title = note.title.trim() || 'শিরোনামহীন নোট';
+  const title = note.title.trim() || t.untitledNote;
   const body = note.body.trim();
   const fullText = [title, body].filter(Boolean).join('\n\n');
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(fullText)}`;
@@ -46,7 +51,7 @@ export function ShareModal({
       className="kagoz-modalback no-print"
       role="dialog"
       aria-modal="true"
-      aria-label="নোট শেয়ার করুন"
+      aria-label={t.shareTitle}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -54,13 +59,13 @@ export function ShareModal({
       <div className="kagoz-modal" style={{ width: 'min(480px, 100%)' }}>
         <div className="kagoz-modalhead">
           <div>
-            <h2>নোট শেয়ার করুন</h2>
+            <h2>{t.shareTitle}</h2>
           </div>
           <button
             type="button"
             className="kagoz-close"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t.closeBtn}
           >
             <X size={20} strokeWidth={1.8} />
           </button>
@@ -77,7 +82,7 @@ export function ShareModal({
             # {note.tag.toUpperCase()}
           </div>
           <h4>{title}</h4>
-          <p>{body || 'কোনো লেখা নেই।'}</p>
+          <p>{body || t.noBodyText}</p>
         </div>
 
         <div className="kagoz-share-grid">
@@ -90,7 +95,7 @@ export function ShareModal({
             }}
           >
             <Copy size={16} strokeWidth={1.8} />
-            <span>টেক্সট কপি করুন</span>
+            <span>{t.copyTextBtn}</span>
           </button>
 
           <button
@@ -102,7 +107,7 @@ export function ShareModal({
             }}
           >
             <FileDown size={16} strokeWidth={1.8} />
-            <span>PDF শেয়ার / সেভ</span>
+            <span>{t.sharePdfBtn}</span>
           </button>
 
           <button
@@ -114,7 +119,7 @@ export function ShareModal({
             }}
           >
             <FileText size={16} strokeWidth={1.8} />
-            <span>TXT ফাইল</span>
+            <span>{t.shareTxtBtn}</span>
           </button>
 
           <a
@@ -124,7 +129,7 @@ export function ShareModal({
             className="kagoz-share-btn"
           >
             <MessageCircle size={16} strokeWidth={1.8} />
-            <span>WhatsApp-এ পাঠান</span>
+            <span>{t.shareWhatsapp}</span>
           </a>
 
           <a
@@ -133,7 +138,7 @@ export function ShareModal({
             style={{ gridColumn: '1 / -1' }}
           >
             <Mail size={16} strokeWidth={1.8} />
-            <span>ইমেইলে পাঠান</span>
+            <span>{t.shareEmail}</span>
           </a>
         </div>
       </div>

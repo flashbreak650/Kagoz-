@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, RefreshCw, Upload, X } from 'lucide-react';
+import { getStrings } from '../i18n';
+import { AppLanguage } from '../types';
 
 interface CameraModalProps {
+  language: AppLanguage;
   open: boolean;
   onCapture: (dataUrl: string) => void;
   onPickFileFallback: () => void;
@@ -9,11 +12,13 @@ interface CameraModalProps {
 }
 
 export function CameraModal({
+  language,
   open,
   onCapture,
   onPickFileFallback,
   onClose,
 }: CameraModalProps) {
+  const t = getStrings(language);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>(
@@ -24,7 +29,7 @@ export function CameraModal({
 
   const stopStream = () => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     }
   };
@@ -43,7 +48,7 @@ export function CameraModal({
 
     async function startCamera() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('এই ব্রাউজারে সরাসরি ক্যামেরা চালু করা যাচ্ছে না।');
+        setError(t.cameraUnsupported);
         return;
       }
       try {
@@ -53,7 +58,7 @@ export function CameraModal({
           audio: false,
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stream.getTracks().forEach((tr) => tr.stop());
           return;
         }
         streamRef.current = stream;
@@ -64,7 +69,7 @@ export function CameraModal({
         setReady(true);
       } catch {
         if (!cancelled) {
-          setError('ক্যামেরার পারমিশন পাওয়া যায়নি। নিচ থেকে ছবি বেছে নিতে পারেন।');
+          setError(t.cameraPermError);
         }
       }
     }
@@ -81,7 +86,7 @@ export function CameraModal({
       stopStream();
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, facingMode, onClose]);
+  }, [open, facingMode, onClose, t.cameraPermError, t.cameraUnsupported]);
 
   if (!open) return null;
 
@@ -104,7 +109,7 @@ export function CameraModal({
       className="kagoz-modalback no-print"
       role="dialog"
       aria-modal="true"
-      aria-label="ক্যামেরা দিয়ে ছবি তুলুন"
+      aria-label={t.cameraTitle}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -112,13 +117,13 @@ export function CameraModal({
       <div className="kagoz-modal" style={{ width: 'min(520px, 100%)' }}>
         <div className="kagoz-modalhead">
           <div>
-            <h2>ক্যামেরা</h2>
+            <h2>{t.cameraTitle}</h2>
           </div>
           <button
             type="button"
             className="kagoz-close"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t.closeBtn}
           >
             <X size={20} strokeWidth={1.8} />
           </button>
@@ -138,7 +143,7 @@ export function CameraModal({
                 }}
               >
                 <Upload size={15} strokeWidth={1.8} />
-                <span>ফোন থেকে ছবি বেছে নিন</span>
+                <span>{t.pickFromPhone}</span>
               </button>
             </div>
           ) : (
@@ -167,7 +172,7 @@ export function CameraModal({
               }
             >
               <RefreshCw size={14} strokeWidth={1.8} />
-              <span>ক্যামেরা ঘোরান</span>
+              <span>{t.rotateCamera}</span>
             </button>
 
             <button
@@ -177,7 +182,7 @@ export function CameraModal({
               onClick={handleTakePhoto}
             >
               <Camera size={16} strokeWidth={2} />
-              <span>ছবি তুলুন</span>
+              <span>{t.takePhoto}</span>
             </button>
           </div>
         )}

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Camera,
   Database,
   Download,
   Eye,
@@ -10,7 +9,6 @@ import {
   FileText,
   KeyRound,
   Lock,
-  Mic,
   Palette,
   PenTool,
   RefreshCw,
@@ -20,11 +18,16 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
-import { Camera as CapacitorCamera } from '@capacitor/camera';
 import { APP_VERSION, CURRENT_RELEASE_TAG } from '../appUpdate';
+import { getStrings } from '../i18n';
 import { COLLECTION_TAGS, NOTE_COLORS } from '../storage';
-import { KagozSettings, SettingsTab, SortMode, ThemeMode } from '../types';
+import {
+  AppLanguage,
+  KagozSettings,
+  SettingsTab,
+  SortMode,
+  ThemeMode,
+} from '../types';
 
 interface SettingsPageProps {
   open: boolean;
@@ -45,22 +48,8 @@ interface SettingsPageProps {
   onClearTrash: () => void;
   onResetAll: () => void;
   onCheckUpdate: () => Promise<void>;
-  onShowToast: (msg: string) => void;
   onClose: () => void;
 }
-
-type PermStatus = 'granted' | 'denied' | 'prompt' | 'unknown';
-
-const TABS: {
-  id: SettingsTab;
-  label: string;
-  Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
-}[] = [
-  { id: 'appearance', label: 'চেহারা', Icon: Palette },
-  { id: 'writing', label: 'লেখা ও তালিকা', Icon: PenTool },
-  { id: 'security', label: 'সিকিউরিটি', Icon: Shield },
-  { id: 'backup', label: 'ব্যাকআপ', Icon: Database },
-];
 
 export function SettingsPage({
   open,
@@ -78,14 +67,13 @@ export function SettingsPage({
   onClearTrash,
   onResetAll,
   onCheckUpdate,
-  onShowToast,
   onClose,
 }: SettingsPageProps) {
+  const t = getStrings(settings.language);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  // Security tab states
   const [securityMode, setSecurityMode] = useState<'change' | 'disable'>('change');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -94,15 +82,16 @@ export function SettingsPage({
   const [pinError, setPinError] = useState('');
   const [submittingPin, setSubmittingPin] = useState(false);
 
-  const [permState, setPermState] = useState<{
-    camera: PermStatus;
-    photos: PermStatus;
-    microphone: PermStatus;
-  }>({
-    camera: 'unknown',
-    photos: 'unknown',
-    microphone: 'unknown',
-  });
+  const tabs: {
+    id: SettingsTab;
+    label: string;
+    Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  }[] = [
+    { id: 'appearance', label: t.tabAppearance, Icon: Palette },
+    { id: 'writing', label: t.tabWriting, Icon: PenTool },
+    { id: 'security', label: t.tabSecurity, Icon: Shield },
+    { id: 'backup', label: t.tabBackup, Icon: Database },
+  ];
 
   const resetPinFields = () => {
     setCurrentPin('');
@@ -111,62 +100,11 @@ export function SettingsPage({
     setPinError('');
   };
 
-  const refreshPermissions = async () => {
-    const next: {
-      camera: PermStatus;
-      photos: PermStatus;
-      microphone: PermStatus;
-    } = { camera: 'unknown', photos: 'unknown', microphone: 'unknown' };
-
-    if (Capacitor.isNativePlatform()) {
-      try {
-        const res = await CapacitorCamera.checkPermissions();
-        next.camera =
-          res.camera === 'granted'
-            ? 'granted'
-            : res.camera === 'denied'
-              ? 'denied'
-              : 'prompt';
-        next.photos =
-          res.photos === 'granted' || res.photos === 'limited'
-            ? 'granted'
-            : res.photos === 'denied'
-              ? 'denied'
-              : 'prompt';
-      } catch {
-        // ignore
-      }
-    } else if (navigator.permissions?.query) {
-      try {
-        const cam = await navigator.permissions.query({
-          name: 'camera' as PermissionName,
-        });
-        next.camera = cam.state as PermStatus;
-      } catch {
-        // ignore
-      }
-    }
-
-    if (navigator.permissions?.query) {
-      try {
-        const mic = await navigator.permissions.query({
-          name: 'microphone' as PermissionName,
-        });
-        next.microphone = mic.state as PermStatus;
-      } catch {
-        // ignore
-      }
-    }
-
-    setPermState(next);
-  };
-
   useEffect(() => {
     if (!open) {
       resetPinFields();
       return;
     }
-    void refreshPermissions();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -176,76 +114,16 @@ export function SettingsPage({
 
   if (!open) return null;
 
-  const formatPermLabel = (status: PermStatus) => {
-    if (status === 'granted') return 'অনুমতি দেওয়া আছে';
-    if (status === 'denied') return 'বন্ধ করা আছে';
-    if (status === 'prompt') return 'প্রয়োজনে চাইবে';
-    return 'যাচাই করুন';
-  };
-
-  const handleRequestCameraPhotos = async () => {
-    if (Capacitor.isNativePlatform()) {
-      try {
-        const res = await CapacitorCamera.requestPermissions({
-          permissions: ['camera', 'photos'],
-        });
-        const granted =
-          res.camera === 'granted' ||
-          res.photos === 'granted' ||
-          res.photos === 'limited';
-        await refreshPermissions();
-        onShowToast(
-          granted
-            ? 'ক্যামেরা ও ফটো পারমিশন চালু হয়েছে'
-            : 'ক্যামেরা বা ফটো পারমিশন মঞ্জুর হয়নি'
-        );
-      } catch {
-        onShowToast('পারমিশন নেওয়া যায়নি');
-      }
-      return;
-    }
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      onShowToast('এই ব্রাউজারে ক্যামেরা পারমিশন সাপোর্ট নেই');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      stream.getTracks().forEach((t) => t.stop());
-      setPermState((p) => ({ ...p, camera: 'granted', photos: 'granted' }));
-      onShowToast('ক্যামেরা পারমিশন চালু হয়েছে');
-    } catch {
-      setPermState((p) => ({ ...p, camera: 'denied' }));
-      onShowToast('ক্যামেরা পারমিশন পাওয়া যায়নি');
-    }
-  };
-
-  const handleRequestMicrophone = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      onShowToast('এই ডিভাইসে মাইক্রোফোন সাপোর্ট নেই');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-      setPermState((p) => ({ ...p, microphone: 'granted' }));
-      onShowToast('মাইক্রোফোন পারমিশন চালু হয়েছে');
-    } catch {
-      setPermState((p) => ({ ...p, microphone: 'denied' }));
-      onShowToast('মাইক্রোফোন পারমিশন পাওয়া যায়নি');
-    }
-  };
-
   const sanitizePin = (val: string) => val.replace(/\D/g, '').slice(0, 6);
 
   const handleSetupPinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPin.length < 4 || newPin.length > 6) {
-      setPinError('৪ থেকে ৬ সংখ্যার একটি পিন দিন।');
+      setPinError(t.pinErrLength);
       return;
     }
     if (newPin !== confirmPin) {
-      setPinError('দুটি পিন একই হতে হবে।');
+      setPinError(t.pinErrMatch);
       return;
     }
     setSubmittingPin(true);
@@ -257,22 +135,22 @@ export function SettingsPage({
   const handleChangePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentPin.length < 4) {
-      setPinError('বর্তমান পিন লিখুন।');
+      setPinError(t.pinErrCurrent);
       return;
     }
     if (newPin.length < 4 || newPin.length > 6) {
-      setPinError('নতুন পিন ৪ থেকে ৬ সংখ্যার হতে হবে।');
+      setPinError(t.pinErrNewLength);
       return;
     }
     if (newPin !== confirmPin) {
-      setPinError('নতুন পিন দুটি মেলেনি।');
+      setPinError(t.pinErrNewMatch);
       return;
     }
     setSubmittingPin(true);
     const ok = await onChangePin(currentPin, newPin);
     setSubmittingPin(false);
     if (!ok) {
-      setPinError('বর্তমান পিন সঠিক নয়।');
+      setPinError(t.pinErrWrong);
       return;
     }
     resetPinFields();
@@ -281,14 +159,14 @@ export function SettingsPage({
   const handleDisableLockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentPin.length < 4) {
-      setPinError('লক বন্ধ করতে বর্তমান পিন দিন।');
+      setPinError(t.pinErrDisable);
       return;
     }
     setSubmittingPin(true);
     const ok = await onDisableLock(currentPin);
     setSubmittingPin(false);
     if (!ok) {
-      setPinError('বর্তমান পিন সঠিক নয়।');
+      setPinError(t.pinErrWrong);
       return;
     }
     resetPinFields();
@@ -298,7 +176,7 @@ export function SettingsPage({
     <div
       className="kagoz-settings-page no-print"
       role="region"
-      aria-label="সেটিংস ও পছন্দ"
+      aria-label={t.settingsTitle}
     >
       <header className="kagoz-settings-topbar">
         <div className="kagoz-settings-topbar-inner">
@@ -306,22 +184,22 @@ export function SettingsPage({
             type="button"
             className="kagoz-backbtn"
             onClick={onClose}
-            aria-label="নোটবুকে ফিরে যান"
+            aria-label={t.goBack}
           >
             <ArrowLeft size={16} strokeWidth={2} />
-            <span>ফিরে যান</span>
+            <span>{t.goBack}</span>
           </button>
 
           <div className="kagoz-settings-titleblock">
-            <h2>সেটিংস ও পছন্দ</h2>
-            <small>KAGOZ নোটবুক নিয়ন্ত্রণ পাতা</small>
+            <h2>{t.settingsTitle}</h2>
+            <small>{t.settingsSubtitle}</small>
           </div>
         </div>
       </header>
 
       <div className="kagoz-settings-tabsbar">
-        <div className="kagoz-tabs" role="tablist" aria-label="সেটিংস পেজ">
-          {TABS.map(({ id, label, Icon }) => (
+        <div className="kagoz-tabs" role="tablist" aria-label={t.settingsTitle}>
+          {tabs.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
@@ -345,10 +223,29 @@ export function SettingsPage({
           {activeTab === 'appearance' && (
             <div className="kagoz-settings-card">
               <div className="kagoz-settinggroup">
-                <h3>চেহারা ও থিম</h3>
+                <h3>{t.appearanceHeading}</h3>
+
                 <div className="kagoz-settingrow">
                   <div>
-                    থিম<small>অ্যাপের রঙের ধরন</small>
+                    {t.languageLabel}
+                    <small>{t.languageDesc}</small>
+                  </div>
+                  <select
+                    aria-label={t.languageLabel}
+                    value={settings.language}
+                    onChange={(e) =>
+                      onUpdateSetting('language', e.target.value as AppLanguage)
+                    }
+                  >
+                    <option value="bn">বাংলা</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+
+                <div className="kagoz-settingrow">
+                  <div>
+                    {t.themeLabel}
+                    <small>{t.themeDesc}</small>
                   </div>
                   <select
                     value={settings.theme}
@@ -364,7 +261,8 @@ export function SettingsPage({
 
                 <div className="kagoz-settingrow">
                   <div>
-                    লেখার আকার<small>এডিটরের ফন্ট সাইজ</small>
+                    {t.editorFontSize}
+                    <small>{t.editorFontDesc}</small>
                   </div>
                   <select
                     value={settings.fontSize}
@@ -372,16 +270,16 @@ export function SettingsPage({
                       onUpdateSetting('fontSize', e.target.value)
                     }
                   >
-                    <option value="13">ছোট (13px)</option>
-                    <option value="15">মাঝারি (15px)</option>
-                    <option value="17">বড় (17px)</option>
-                    <option value="19">অতিরিক্ত বড় (19px)</option>
-                    <option value="21">বিশাল (21px)</option>
+                    {t.fontSizes.map(([sz, label]) => (
+                      <option key={sz} value={sz}>
+                        {label} ({sz}px)
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div className="kagoz-settingrow">
-                  <div>কমপ্যাক্ট নোট লিস্ট</div>
+                  <div>{t.compactList}</div>
                   <input
                     type="checkbox"
                     checked={settings.compact}
@@ -392,7 +290,7 @@ export function SettingsPage({
                 </div>
 
                 <div className="kagoz-settingrow">
-                  <div>শব্দ সংখ্যা দেখান</div>
+                  <div>{t.showWordCount}</div>
                   <input
                     type="checkbox"
                     checked={settings.wordCount}
@@ -403,7 +301,7 @@ export function SettingsPage({
                 </div>
 
                 <div className="kagoz-settingrow">
-                  <div>নোটের রং</div>
+                  <div>{t.defaultNoteColor}</div>
                   <div className="kagoz-swatches">
                     {NOTE_COLORS.map((c) => (
                       <button
@@ -425,9 +323,9 @@ export function SettingsPage({
             <>
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
-                  <h3>লেখার নিয়ম</h3>
+                  <h3>{t.writingHeading}</h3>
                   <div className="kagoz-settingrow">
-                    <div>ডিফল্ট কালেকশন</div>
+                    <div>{t.defaultCollection}</div>
                     <select
                       value={settings.defaultTag}
                       onChange={(e) =>
@@ -437,9 +335,9 @@ export function SettingsPage({
                         )
                       }
                     >
-                      {COLLECTION_TAGS.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
+                      {COLLECTION_TAGS.map((tag) => (
+                        <option key={tag} value={tag}>
+                          {tag}
                         </option>
                       ))}
                     </select>
@@ -447,11 +345,12 @@ export function SettingsPage({
 
                   <div className="kagoz-settingrow">
                     <div>
-                      নতুন নোটের নাম<small>খালি রাখলে শিরোনামহীন থাকবে</small>
+                      {t.defaultTitleLabel}
+                      <small>{t.defaultTitleHint}</small>
                     </div>
                     <input
                       type="text"
-                      placeholder="যেমন: Quick note"
+                      placeholder={t.defaultTitlePlaceholder}
                       value={settings.defaultTitle}
                       onChange={(e) =>
                         onUpdateSetting('defaultTitle', e.target.value)
@@ -460,30 +359,30 @@ export function SettingsPage({
                   </div>
 
                   <div className="kagoz-settingrow">
-                    <div>নোট সাজানোর নিয়ম</div>
+                    <div>{t.sortLabel}</div>
                     <select
                       value={settings.sort}
                       onChange={(e) =>
                         onUpdateSetting('sort', e.target.value as SortMode)
                       }
                     >
-                      <option value="recent">সর্বশেষ আগে</option>
-                      <option value="oldest">পুরোনো আগে</option>
-                      <option value="az">নাম অনুযায়ী (A–Z)</option>
+                      <option value="recent">{t.sortRecent}</option>
+                      <option value="oldest">{t.sortOldest}</option>
+                      <option value="az">{t.sortAz}</option>
                     </select>
                   </div>
 
                   <div className="kagoz-settingrow">
-                    <div>লেখার লাইন স্পেসিং</div>
+                    <div>{t.lineSpacing}</div>
                     <select
                       value={settings.lineHeight}
                       onChange={(e) =>
                         onUpdateSetting('lineHeight', e.target.value)
                       }
                     >
-                      <option value="1.6">কম</option>
-                      <option value="1.9">স্বাভাবিক</option>
-                      <option value="2.2">বেশি</option>
+                      <option value="1.6">{t.spacingTight}</option>
+                      <option value="1.9">{t.spacingNormal}</option>
+                      <option value="2.2">{t.spacingWide}</option>
                     </select>
                   </div>
                 </div>
@@ -491,9 +390,9 @@ export function SettingsPage({
 
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
-                  <h3>কাজের সুবিধা</h3>
+                  <h3>{t.workflowHeading}</h3>
                   <div className="kagoz-settingrow">
-                    <div>নোট লিস্টে প্রিভিউ দেখান</div>
+                    <div>{t.showPreview}</div>
                     <input
                       type="checkbox"
                       checked={settings.preview}
@@ -503,7 +402,7 @@ export function SettingsPage({
                     />
                   </div>
                   <div className="kagoz-settingrow">
-                    <div>তারিখ ও সময় দেখান</div>
+                    <div>{t.showDates}</div>
                     <input
                       type="checkbox"
                       checked={settings.timestamps}
@@ -513,7 +412,7 @@ export function SettingsPage({
                     />
                   </div>
                   <div className="kagoz-settingrow">
-                    <div>নোটে পরিবর্তনের পর স্বয়ংক্রিয় সেভ</div>
+                    <div>{t.autosaveNotes}</div>
                     <input
                       type="checkbox"
                       checked={settings.autosave}
@@ -528,15 +427,14 @@ export function SettingsPage({
           )}
 
           {activeTab === 'security' && (
-            <>
             <div className="kagoz-settings-card">
               <div className="kagoz-settinggroup">
-                <h3>অ্যাপ লক ও সিকিউরিটি</h3>
+                <h3>{t.securityHeading}</h3>
 
                 <div className="kagoz-security-card">
                   <div className="kagoz-security-head">
                     <div>
-                      <strong style={{ fontSize: 13 }}>পিন লক সুরক্ষা</strong>
+                      <strong style={{ fontSize: 13 }}>{t.pinLockTitle}</strong>
                       <div
                         style={{
                           fontSize: 11,
@@ -544,9 +442,7 @@ export function SettingsPage({
                           marginTop: 2,
                         }}
                       >
-                        {lockEnabled
-                          ? 'নোটবুক চালু হলেই পিন চাইবে।'
-                          : 'অ্যাপ খুলতে পিন লক চালু করুন।'}
+                        {lockEnabled ? t.pinLockOnDesc : t.pinLockOffDesc}
                       </div>
                     </div>
                     <span
@@ -555,12 +451,12 @@ export function SettingsPage({
                       {lockEnabled ? (
                         <>
                           <Lock size={12} strokeWidth={2} />
-                          <span>চালু আছে</span>
+                          <span>{t.lockOnBadge}</span>
                         </>
                       ) : (
                         <>
                           <Unlock size={12} strokeWidth={2} />
-                          <span>বন্ধ আছে</span>
+                          <span>{t.lockOffBadge}</span>
                         </>
                       )}
                     </span>
@@ -572,16 +468,14 @@ export function SettingsPage({
                       onSubmit={handleSetupPinSubmit}
                     >
                       <div className="kagoz-pin-field">
-                        <label htmlFor="kagoz-setup-pin">
-                          নতুন পিন (৪–৬ সংখ্যা)
-                        </label>
+                        <label htmlFor="kagoz-setup-pin">{t.newPinLabel}</label>
                         <div className="kagoz-pin-wrap">
                           <input
                             id="kagoz-setup-pin"
                             type={showPins ? 'text' : 'password'}
                             inputMode="numeric"
                             maxLength={6}
-                            placeholder="যেমন: 1234"
+                            placeholder={t.pinPlaceholderExample}
                             value={newPin}
                             onChange={(e) => {
                               setNewPin(sanitizePin(e.target.value));
@@ -592,7 +486,7 @@ export function SettingsPage({
                             type="button"
                             className="kagoz-icon"
                             onClick={() => setShowPins((v) => !v)}
-                            aria-label={showPins ? 'পিন লুকান' : 'পিন দেখুন'}
+                            aria-label={showPins ? 'Hide PIN' : 'Show PIN'}
                             style={{ width: 30, height: 30, minWidth: 30 }}
                           >
                             {showPins ? (
@@ -606,7 +500,7 @@ export function SettingsPage({
 
                       <div className="kagoz-pin-field">
                         <label htmlFor="kagoz-setup-confirm">
-                          পিন নিশ্চিত করুন
+                          {t.confirmPinLabel}
                         </label>
                         <div className="kagoz-pin-wrap">
                           <input
@@ -614,7 +508,7 @@ export function SettingsPage({
                             type={showPins ? 'text' : 'password'}
                             inputMode="numeric"
                             maxLength={6}
-                            placeholder="আবার লিখুন"
+                            placeholder={t.pinConfirmPlaceholder}
                             value={confirmPin}
                             onChange={(e) => {
                               setConfirmPin(sanitizePin(e.target.value));
@@ -635,7 +529,7 @@ export function SettingsPage({
                         style={{ justifyContent: 'center' }}
                       >
                         <Lock size={15} strokeWidth={2} />
-                        <span>অ্যাপ লক চালু করুন</span>
+                        <span>{t.enableLockBtn}</span>
                       </button>
                     </form>
                   ) : (
@@ -654,7 +548,7 @@ export function SettingsPage({
                           }}
                         >
                           <Lock size={14} strokeWidth={2} />
-                          <span>এখনই লক করুন</span>
+                          <span>{t.lockNowBtn}</span>
                         </button>
 
                         <button
@@ -671,7 +565,7 @@ export function SettingsPage({
                             resetPinFields();
                           }}
                         >
-                          পিন পরিবর্তন
+                          {t.changePinBtn}
                         </button>
 
                         <button
@@ -688,7 +582,7 @@ export function SettingsPage({
                             resetPinFields();
                           }}
                         >
-                          লক বন্ধ করুন
+                          {t.disableLockBtn}
                         </button>
                       </div>
 
@@ -698,14 +592,16 @@ export function SettingsPage({
                           onSubmit={handleChangePinSubmit}
                         >
                           <div className="kagoz-pin-field">
-                            <label htmlFor="kagoz-curr-pin">বর্তমান পিন</label>
+                            <label htmlFor="kagoz-curr-pin">
+                              {t.currentPinLabel}
+                            </label>
                             <div className="kagoz-pin-wrap">
                               <input
                                 id="kagoz-curr-pin"
                                 type={showPins ? 'text' : 'password'}
                                 inputMode="numeric"
                                 maxLength={6}
-                                placeholder="বর্তমান পিন"
+                                placeholder={t.currentPinPlaceholder}
                                 value={currentPin}
                                 onChange={(e) => {
                                   setCurrentPin(sanitizePin(e.target.value));
@@ -716,9 +612,7 @@ export function SettingsPage({
                                 type="button"
                                 className="kagoz-icon"
                                 onClick={() => setShowPins((v) => !v)}
-                                aria-label={
-                                  showPins ? 'পিন লুকান' : 'পিন দেখুন'
-                                }
+                                aria-label={showPins ? 'Hide PIN' : 'Show PIN'}
                                 style={{ width: 30, height: 30, minWidth: 30 }}
                               >
                                 {showPins ? (
@@ -732,7 +626,7 @@ export function SettingsPage({
 
                           <div className="kagoz-pin-field">
                             <label htmlFor="kagoz-new-pin">
-                              নতুন পিন (৪–৬ সংখ্যা)
+                              {t.newPinLabel}
                             </label>
                             <div className="kagoz-pin-wrap">
                               <input
@@ -740,7 +634,7 @@ export function SettingsPage({
                                 type={showPins ? 'text' : 'password'}
                                 inputMode="numeric"
                                 maxLength={6}
-                                placeholder="নতুন পিন"
+                                placeholder={t.newPinPlaceholder}
                                 value={newPin}
                                 onChange={(e) => {
                                   setNewPin(sanitizePin(e.target.value));
@@ -752,7 +646,7 @@ export function SettingsPage({
 
                           <div className="kagoz-pin-field">
                             <label htmlFor="kagoz-new-confirm">
-                              নতুন পিন নিশ্চিত করুন
+                              {t.confirmPinLabel}
                             </label>
                             <div className="kagoz-pin-wrap">
                               <input
@@ -760,7 +654,7 @@ export function SettingsPage({
                                 type={showPins ? 'text' : 'password'}
                                 inputMode="numeric"
                                 maxLength={6}
-                                placeholder="আবার লিখুন"
+                                placeholder={t.pinConfirmPlaceholder}
                                 value={confirmPin}
                                 onChange={(e) => {
                                   setConfirmPin(sanitizePin(e.target.value));
@@ -786,7 +680,7 @@ export function SettingsPage({
                             }}
                           >
                             <KeyRound size={14} strokeWidth={1.8} />
-                            <span>নতুন পিন সেভ করুন</span>
+                            <span>{t.saveNewPinBtn}</span>
                           </button>
                         </form>
                       ) : (
@@ -796,7 +690,7 @@ export function SettingsPage({
                         >
                           <div className="kagoz-pin-field">
                             <label htmlFor="kagoz-disable-pin">
-                              লক বন্ধ করতে বর্তমান পিন দিন
+                              {t.disablePinPrompt}
                             </label>
                             <div className="kagoz-pin-wrap">
                               <input
@@ -804,7 +698,7 @@ export function SettingsPage({
                                 type={showPins ? 'text' : 'password'}
                                 inputMode="numeric"
                                 maxLength={6}
-                                placeholder="বর্তমান পিন"
+                                placeholder={t.currentPinPlaceholder}
                                 value={currentPin}
                                 onChange={(e) => {
                                   setCurrentPin(sanitizePin(e.target.value));
@@ -815,9 +709,7 @@ export function SettingsPage({
                                 type="button"
                                 className="kagoz-icon"
                                 onClick={() => setShowPins((v) => !v)}
-                                aria-label={
-                                  showPins ? 'পিন লুকান' : 'পিন দেখুন'
-                                }
+                                aria-label={showPins ? 'Hide PIN' : 'Show PIN'}
                                 style={{ width: 30, height: 30, minWidth: 30 }}
                               >
                                 {showPins ? (
@@ -845,7 +737,7 @@ export function SettingsPage({
                             }}
                           >
                             <Unlock size={14} strokeWidth={1.8} />
-                            <span>অ্যাপ লক বন্ধ করুন</span>
+                            <span>{t.disableLockSubmitBtn}</span>
                           </button>
                         </form>
                       )}
@@ -855,10 +747,8 @@ export function SettingsPage({
 
                 <div className="kagoz-settingrow" style={{ marginTop: 12 }}>
                   <div>
-                    পিন কোথায় সেভ থাকে?
-                    <small>
-                      পিনটি হ্যাশ করে শুধু আপনার এই ডিভাইসের ব্রাউজারেই রাখা হয়।
-                    </small>
+                    {t.wherePinSaved}
+                    <small>{t.wherePinSavedDesc}</small>
                   </div>
                   <span
                     style={{
@@ -875,66 +765,17 @@ export function SettingsPage({
                 </div>
               </div>
             </div>
-
-            <div className="kagoz-settings-card" style={{ marginTop: 14 }}>
-              <div className="kagoz-settinggroup">
-                <h3>অ্যাপ পারমিশন (ক্যামেরা, ফটো ও মাইক্রোফোন)</h3>
-                <div className="kagoz-settingrow">
-                  <div>
-                    ক্যামেরা ও গ্যালারি ফটো
-                    <small>{formatPermLabel(permState.camera)}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="kagoz-secondary"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                    onClick={() => void handleRequestCameraPhotos()}
-                  >
-                    <Camera size={14} strokeWidth={1.8} />
-                    <span>অনুমতি দিন</span>
-                  </button>
-                </div>
-
-                <div className="kagoz-settingrow">
-                  <div>
-                    ভয়েস রেকর্ডিং মাইক্রোফোন
-                    <small>{formatPermLabel(permState.microphone)}</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="kagoz-secondary"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                    onClick={() => void handleRequestMicrophone()}
-                  >
-                    <Mic size={14} strokeWidth={1.8} />
-                    <span>অনুমতি দিন</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </>
           )}
 
           {activeTab === 'backup' && (
             <>
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
-                  <h3>গোপনীয়তা ও ব্যাকআপ</h3>
+                  <h3>{t.backupHeading}</h3>
                   <div className="kagoz-settingrow">
                     <div>
-                      ডেটা কোথায় থাকে?
-                      <small>
-                        এই নোটবুকটি শুধু আপনার ডিভাইসের ব্রাউজার স্টোরেজে সেভ
-                        হয়।
-                      </small>
+                      {t.whereDataLives}
+                      <small>{t.whereDataLivesDesc}</small>
                     </div>
                     <span
                       style={{
@@ -962,7 +803,7 @@ export function SettingsPage({
                       onClick={onExportBackup}
                     >
                       <Download size={14} strokeWidth={1.8} />
-                      <span>ব্যাকআপ ডাউনলোড (JSON)</span>
+                      <span>{t.exportJson}</span>
                     </button>
                     <button
                       type="button"
@@ -975,7 +816,7 @@ export function SettingsPage({
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <Upload size={14} strokeWidth={1.8} />
-                      <span>ব্যাকআপ রিস্টোর</span>
+                      <span>{t.restoreBackup}</span>
                     </button>
                     <input
                       ref={fileInputRef}
@@ -1002,7 +843,7 @@ export function SettingsPage({
                       onClick={onExportText}
                     >
                       <FileText size={14} strokeWidth={1.8} />
-                      <span>TXT হিসেবে ডাউনলোড</span>
+                      <span>{t.exportTxt}</span>
                     </button>
                     <button
                       type="button"
@@ -1015,7 +856,7 @@ export function SettingsPage({
                       onClick={onExportPdf}
                     >
                       <FileDown size={14} strokeWidth={1.8} />
-                      <span>PDF ডাউনলোড</span>
+                      <span>{t.exportPdf}</span>
                     </button>
                   </div>
 
@@ -1031,7 +872,7 @@ export function SettingsPage({
                       onClick={onClearTrash}
                     >
                       <Trash2 size={14} strokeWidth={1.8} />
-                      <span>ট্র্যাশ খালি করুন</span>
+                      <span>{t.emptyTrash}</span>
                     </button>
                     <button
                       type="button"
@@ -1044,7 +885,7 @@ export function SettingsPage({
                       onClick={onResetAll}
                     >
                       <RotateCcw size={14} strokeWidth={1.8} />
-                      <span>সব ডেটা রিসেট</span>
+                      <span>{t.resetAllData}</span>
                     </button>
                   </div>
                 </div>
@@ -1052,7 +893,7 @@ export function SettingsPage({
 
               <div className="kagoz-settings-card">
                 <div className="kagoz-settinggroup">
-                  <h3>সম্পর্কে ও আপডেট</h3>
+                  <h3>{t.aboutHeading}</h3>
                   <div className="kagoz-settingrow">
                     <div>
                       KAGOZ Notepad
@@ -1078,7 +919,7 @@ export function SettingsPage({
                     >
                       <RefreshCw size={14} strokeWidth={1.8} />
                       <span>
-                        {checkingUpdate ? 'চেক হচ্ছে...' : 'আপডেট চেক করুন'}
+                        {checkingUpdate ? t.checkingUpdate : t.checkUpdate}
                       </span>
                     </button>
                   </div>

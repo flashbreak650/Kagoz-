@@ -12,10 +12,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { getStrings } from '../i18n';
 import { COLLECTION_TAGS } from '../storage';
-import { CollectionTag, FilterValue, SystemFilter } from '../types';
+import { AppLanguage, CollectionTag, FilterValue, SystemFilter } from '../types';
 
 interface SidebarProps {
+  language: AppLanguage;
   activeFilter: FilterValue;
   isHomeView: boolean;
   counts: {
@@ -36,19 +38,8 @@ interface SidebarProps {
   onOpenMobileMenu?: () => void;
 }
 
-const SYSTEM_ITEMS: {
-  id: SystemFilter;
-  Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
-  label: string;
-  countKey: 'all' | 'pinned' | 'archive' | 'trash';
-}[] = [
-  { id: 'All notes', Icon: BookOpen, label: 'সব নোট', countKey: 'all' },
-  { id: 'Pinned', Icon: Pin, label: 'পিন করা', countKey: 'pinned' },
-  { id: 'Archive', Icon: Archive, label: 'আর্কাইভ', countKey: 'archive' },
-  { id: 'Trash', Icon: Trash2, label: 'ট্র্যাশ', countKey: 'trash' },
-];
-
 export function Sidebar({
+  language,
   activeFilter,
   isHomeView,
   counts,
@@ -62,6 +53,19 @@ export function Sidebar({
   onCloseMobile,
   onOpenMobileMenu,
 }: SidebarProps) {
+  const t = getStrings(language);
+  const systemItems: {
+    id: SystemFilter;
+    Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+    label: string;
+    countKey: 'all' | 'pinned' | 'archive' | 'trash';
+  }[] = [
+    { id: 'All notes', Icon: BookOpen, label: t.allNotes, countKey: 'all' },
+    { id: 'Pinned', Icon: Pin, label: t.pinned, countKey: 'pinned' },
+    { id: 'Archive', Icon: Archive, label: t.archive, countKey: 'archive' },
+    { id: 'Trash', Icon: Trash2, label: t.trash, countKey: 'trash' },
+  ];
+
   return (
     <>
       <aside className="kagoz-sidebar no-print">
@@ -71,8 +75,8 @@ export function Sidebar({
               type="button"
               className="kagoz-mobile-iconbtn"
               onClick={onOpenMobileMenu}
-              aria-label="মেনু খুলুন"
-              title="মেনু"
+              aria-label={t.openMenu}
+              title={t.openMenu}
             >
               <Menu size={18} strokeWidth={1.8} />
             </button>
@@ -87,46 +91,46 @@ export function Sidebar({
               if (e.key === 'Enter' || e.key === ' ') onGoHome();
             }}
             style={{ cursor: 'pointer' }}
-            title="হোম পেজ"
+            title={t.homePage}
           >
             <div className="kagoz-logo">
               <img
                 src="/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
-                alt="KAGOZ লোগো"
+                alt="KAGOZ"
               />
             </div>
             <div>
               <strong>KAGOZ</strong>
-              <small>THOUGHTS, KEPT WELL.</small>
+              <small>{t.tagline}</small>
             </div>
           </div>
         </div>
 
         <button type="button" className="kagoz-primary" onClick={onCreateNote}>
           <Plus size={16} strokeWidth={2.2} />
-          <span>নতুন নোট</span>
+          <span>{t.newNote}</span>
           <span className="kagoz-shortcut">Ctrl+N</span>
         </button>
 
         <div className="kagoz-mobile-actions">
           <button type="button" className="kagoz-primary" onClick={onCreateNote}>
             <Plus size={15} strokeWidth={2.2} />
-            <span>নতুন নোট</span>
+            <span>{t.newNote}</span>
           </button>
         </div>
 
-        <div className="kagoz-section-label">YOUR SPACE</div>
-        <nav className="kagoz-nav" aria-label="Space filters">
+        <div className="kagoz-section-label">{t.yourSpace}</div>
+        <nav className="kagoz-nav" aria-label={t.yourSpace}>
           <button
             type="button"
             className={isHomeView ? 'active' : ''}
             onClick={onGoHome}
           >
             <Home size={15} strokeWidth={1.8} />
-            <span>হোম পেজ</span>
+            <span>{t.homePage}</span>
           </button>
 
-          {SYSTEM_ITEMS.map(({ id, Icon, label, countKey }) => (
+          {systemItems.map(({ id, Icon, label, countKey }) => (
             <button
               key={id}
               type="button"
@@ -140,7 +144,7 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div className="kagoz-section-label">COLLECTIONS</div>
+        <div className="kagoz-section-label">{t.collections}</div>
         <div className="kagoz-tagarea">
           {COLLECTION_TAGS.map((tag) => (
             <button
@@ -164,7 +168,7 @@ export function Sidebar({
               onClick={onLockNow}
             >
               <Lock size={15} strokeWidth={1.8} />
-              <span>নোটবুক লক করুন</span>
+              <span>{t.lockNotebook}</span>
             </button>
           )}
 
@@ -174,25 +178,24 @@ export function Sidebar({
             onClick={onOpenSettings}
           >
             <Settings size={15} strokeWidth={1.8} />
-            <span>সেটিংস ও পছন্দ</span>
+            <span>{t.settingsPrefs}</span>
           </button>
 
           <div className="kagoz-saved">
             <span className="kagoz-dot" />
-            <span>এই ডিভাইসে সেভ হচ্ছে</span>
+            <span>{t.savingLocally}</span>
           </div>
 
           <div className="kagoz-profile">
             <div className="kagoz-avatar">K</div>
             <div>
-              আমার নোটবুক
-              <small>Private notebook</small>
+              {t.myNotebook}
+              <small>{t.privateNotebook}</small>
             </div>
           </div>
         </div>
       </aside>
 
-      {/* Mobile slide-out menu drawer containing everything in one place */}
       {mobileOpen && (
         <div
           className="kagoz-modalback no-print"
@@ -223,26 +226,26 @@ export function Sidebar({
                 <div className="kagoz-logo">
                   <img
                     src="/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
-                    alt="KAGOZ লোগো"
+                    alt="KAGOZ"
                   />
                 </div>
                 <div>
                   <strong>KAGOZ</strong>
-                  <small>THOUGHTS, KEPT WELL.</small>
+                  <small>{t.tagline}</small>
                 </div>
               </div>
               <button
                 type="button"
                 className="kagoz-mobile-iconbtn"
                 onClick={onCloseMobile}
-                aria-label="মেনু বন্ধ করুন"
+                aria-label={t.closeMenu}
               >
                 <X size={18} strokeWidth={1.8} />
               </button>
             </div>
 
             <div className="kagoz-section-label" style={{ marginTop: 8 }}>
-              YOUR SPACE
+              {t.yourSpace}
             </div>
             <nav className="kagoz-nav" style={{ display: 'grid' }}>
               <button
@@ -254,9 +257,9 @@ export function Sidebar({
                 }}
               >
                 <Home size={15} strokeWidth={1.8} />
-                <span>হোম পেজ</span>
+                <span>{t.homePage}</span>
               </button>
-              {SYSTEM_ITEMS.map(({ id, Icon, label, countKey }) => (
+              {systemItems.map(({ id, Icon, label, countKey }) => (
                 <button
                   key={id}
                   type="button"
@@ -273,7 +276,7 @@ export function Sidebar({
               ))}
             </nav>
 
-            <div className="kagoz-section-label">COLLECTIONS</div>
+            <div className="kagoz-section-label">{t.collections}</div>
             <div className="kagoz-tagarea" style={{ display: 'grid' }}>
               {COLLECTION_TAGS.map((tag) => (
                 <button
@@ -303,7 +306,7 @@ export function Sidebar({
                   }}
                 >
                   <Lock size={15} strokeWidth={1.8} />
-                  <span>নোটবুক লক করুন</span>
+                  <span>{t.lockNotebook}</span>
                 </button>
               )}
 
@@ -316,19 +319,19 @@ export function Sidebar({
                 }}
               >
                 <Settings size={15} strokeWidth={1.8} />
-                <span>সেটিংস ও পছন্দ</span>
+                <span>{t.settingsPrefs}</span>
               </button>
 
               <div className="kagoz-saved">
                 <span className="kagoz-dot" />
-                <span>এই ডিভাইসে সেভ হচ্ছে</span>
+                <span>{t.savingLocally}</span>
               </div>
 
               <div className="kagoz-profile">
                 <div className="kagoz-avatar">K</div>
                 <div>
-                  আমার নোটবুক
-                  <small>Private notebook</small>
+                  {t.myNotebook}
+                  <small>{t.privateNotebook}</small>
                 </div>
               </div>
             </div>

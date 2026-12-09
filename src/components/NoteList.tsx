@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, Pin, Search, X } from 'lucide-react';
-import { FILTER_LABELS, formatRelativeDate } from '../storage';
+import { getFilterLabel, getStrings } from '../i18n';
+import { formatRelativeDate } from '../storage';
 import { FilterValue, KagozSettings, Note } from '../types';
 
 interface NoteListProps {
@@ -26,20 +27,21 @@ export function NoteList({
   settings,
   hiddenOnMobile,
 }: NoteListProps) {
-  const listTitle = FILTER_LABELS[activeFilter] ?? activeFilter;
+  const t = getStrings(settings.language);
+  const listTitle = getFilterLabel(activeFilter, settings.language);
 
   return (
     <section
       className={`kagoz-list no-print ${hiddenOnMobile ? 'hide' : ''}`}
-      aria-label="নোট তালিকা"
+      aria-label={t.backToList}
     >
       <div className="kagoz-micro">
-        <span>NOTEBOOK / 01</span>
-        <span>MADE FOR YOUR IDEAS</span>
+        <span>{t.notebookLabel}</span>
+        <span>{t.madeForIdeas}</span>
       </div>
 
       <div className="kagoz-heading">
-        <div className="kagoz-eyebrow">A LITTLE SPACE TO THINK</div>
+        <div className="kagoz-eyebrow">{t.eyebrow}</div>
         <h1>{listTitle}</h1>
       </div>
 
@@ -49,14 +51,14 @@ export function NoteList({
           ref={searchInputRef}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="নোট খুঁজুন..."
-          aria-label="নোট খুঁজুন"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.searchAria}
         />
         {searchQuery ? (
           <button
             type="button"
             onClick={() => onSearchChange('')}
-            aria-label="পরিষ্কার করুন"
+            aria-label={t.clearSearch}
             style={{
               border: 0,
               background: 'transparent',
@@ -74,15 +76,15 @@ export function NoteList({
       </div>
 
       <div className="kagoz-count">
-        <span>{notes.length} NOTES</span>
-        <span>RECENTLY TOUCHED</span>
+        <span>{t.notesCount(notes.length)}</span>
+        <span>{t.recentlyTouched}</span>
       </div>
 
       <div className="kagoz-notes">
         {notes.length === 0 ? (
           <div className="kagoz-empty">
-            <b>এখানে এখনো কিছু নেই।</b>
-            নতুন নোট লিখুন অথবা সার্চ পরিবর্তন করুন।
+            <b>{t.emptyListTitle}</b>
+            {t.emptyListBody}
           </div>
         ) : (
           notes.map((n) => (
@@ -98,7 +100,7 @@ export function NoteList({
               />
               <span className="kagoz-ncontent">
                 <span className="kagoz-ntitle">
-                  <span>{n.title || 'শিরোনামহীন নোট'}</span>
+                  <span>{n.title || t.untitledNote}</span>
                   {n.pinned && (
                     <Pin
                       size={13}
@@ -108,7 +110,7 @@ export function NoteList({
                   )}
                 </span>
                 <span className="kagoz-preview">
-                  {settings.preview ? n.body || 'খালি পৃষ্ঠা' : ' '}
+                  {settings.preview ? n.body || t.emptyPage : ' '}
                 </span>
                 <span className="kagoz-meta">
                   {n.tag}
@@ -129,7 +131,7 @@ export function NoteList({
         className="kagoz-micro"
         style={{ marginTop: 'auto', paddingTop: '20px' }}
       >
-        <span>END OF THE PAGE</span>
+        <span>{t.endOfPage}</span>
         <span>KAGOZ</span>
       </div>
     </section>

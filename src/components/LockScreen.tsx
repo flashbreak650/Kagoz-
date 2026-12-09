@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { Delete, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 
+import { getStrings } from '../i18n';
+import { AppLanguage } from '../types';
+
 interface LockScreenProps {
+  language: AppLanguage;
   onUnlock: (pin: string) => Promise<boolean>;
 }
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-export function LockScreen({ onUnlock }: LockScreenProps) {
+export function LockScreen({ language, onUnlock }: LockScreenProps) {
+  const t = getStrings(language);
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState('');
@@ -19,7 +24,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
     const ok = await onUnlock(candidate);
     setChecking(false);
     if (!ok) {
-      setError('পিন মেলেনি। আবার চেষ্টা করুন।');
+      setError(t.wrongPin);
       setPin('');
     }
   };
@@ -27,7 +32,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pin.length < 4) {
-      setError('কমপক্ষে ৪ সংখ্যার পিন দিন।');
+      setError(t.minPinError);
       return;
     }
     void handleVerify(pin);
@@ -45,13 +50,13 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
   };
 
   return (
-    <div className="kagoz-lockscreen" aria-label="অ্যাপ লক স্ক্রিন">
+    <div className="kagoz-lockscreen" aria-label={t.lockHeadline}>
       <form className="kagoz-lockcard" onSubmit={handleSubmit}>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <div className="kagoz-orb" style={{ margin: 0, width: 62, height: 62 }}>
             <img
               src="/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
-              alt="KAGOZ লোগো"
+              alt="KAGOZ"
             />
           </div>
         </div>
@@ -70,10 +75,10 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
             }}
           >
             <Lock size={13} strokeWidth={2} />
-            <span>KAGOZ SECURITY</span>
+            <span>{t.lockBadge}</span>
           </div>
-          <h1>নোটবুক লক করা আছে</h1>
-          <p>আপনার সংরক্ষিত নোট দেখতে ৪ থেকে ৬ সংখ্যার পিন দিন।</p>
+          <h1>{t.lockHeadline}</h1>
+          <p>{t.lockSubtitle}</p>
         </div>
 
         <div className="kagoz-pin-wrap">
@@ -84,8 +89,8 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
             maxLength={6}
             value={pin}
             autoFocus
-            placeholder="পিন লিখুন"
-            aria-label="পিন কোড"
+            placeholder={t.pinInputPlaceholder}
+            aria-label={t.pinInputPlaceholder}
             onChange={(e) => {
               const cleaned = e.target.value.replace(/\D/g, '').slice(0, 6);
               setPin(cleaned);
@@ -96,7 +101,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
             type="button"
             className="kagoz-icon"
             onClick={() => setShowPin((v) => !v)}
-            aria-label={showPin ? 'পিন লুকান' : 'পিন দেখুন'}
+            aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
             style={{ width: 32, height: 32, minWidth: 32 }}
           >
             {showPin ? (
@@ -109,7 +114,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
 
         {error && <p className="kagoz-form-error">{error}</p>}
 
-        <div className="kagoz-keypad" aria-label="পিন কীপ্যাড">
+        <div className="kagoz-keypad" aria-label="PIN Keypad">
           {DIGITS.map((digit) => (
             <button
               key={digit}
@@ -129,7 +134,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
               setError('');
             }}
           >
-            মুছুন
+            {t.keypadClear}
           </button>
           <button
             type="button"
@@ -142,7 +147,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
             type="button"
             className="kagoz-keybtn"
             onClick={removeLast}
-            aria-label="একটি সংখ্যা মুছুন"
+            aria-label={t.keypadClear}
           >
             <Delete size={17} strokeWidth={1.8} />
           </button>
@@ -155,7 +160,7 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
           style={{ justifyContent: 'center', width: '100%' }}
         >
           <Unlock size={16} strokeWidth={2} />
-          <span>{checking ? 'যাচাই হচ্ছে...' : 'আনলক করুন'}</span>
+          <span>{checking ? t.unlockChecking : t.unlockBtn}</span>
         </button>
       </form>
     </div>

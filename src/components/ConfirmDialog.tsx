@@ -1,13 +1,17 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
-import { ConfirmDialogState } from '../types';
+import { getStrings } from '../i18n';
+import { AppLanguage, ConfirmDialogState } from '../types';
 
 interface ConfirmDialogProps {
+  language: AppLanguage;
   dialog: ConfirmDialogState | null;
   onClose: () => void;
 }
 
-export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ language, dialog, onClose }: ConfirmDialogProps) {
+  const t = getStrings(language);
+
   useEffect(() => {
     if (!dialog) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -36,7 +40,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
             type="button"
             className="kagoz-close"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t.closeBtn}
           >
             <X size={20} strokeWidth={1.8} />
           </button>
@@ -56,7 +60,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
           style={{ justifyContent: 'flex-end' }}
         >
           <button type="button" className="kagoz-secondary" onClick={onClose}>
-            {dialog.cancelLabel ?? 'বাতিল'}
+            {dialog.cancelLabel ?? t.confirmCancel}
           </button>
           {dialog.secondaryLabel && dialog.onSecondary && (
             <button

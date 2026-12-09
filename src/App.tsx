@@ -15,6 +15,7 @@ import {
   setDismissedUpdateTag,
 } from './appUpdate';
 import { exportBlobFile } from './fileExport';
+import { getStrings } from './i18n';
 import {
   clearAllMediaData,
   deleteMediaData,
@@ -86,6 +87,8 @@ export default function App() {
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const autoUpdateCheckedRef = useRef(false);
 
+  const t = useMemo(() => getStrings(settings.language), [settings.language]);
+
   const showToast = useCallback((message: string) => {
     setToastMsg(message);
     if (toastTimerRef.current) {
@@ -137,12 +140,12 @@ export default function App() {
       if (res.hasUpdate && res.release) {
         setAvailableUpdate(res.release);
       } else {
-        showToast('আপনি সর্বশেষ ভার্সন ব্যবহার করছেন');
+        showToast(t.toastAlreadyLatest);
       }
     } catch {
-      showToast('আপডেট চেক করা যায়নি');
+      showToast(t.toastUpdateCheckFailed);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   const counts = useMemo(() => {
     const active = notes.filter((n) => !n.archived && !n.trashed);
@@ -295,7 +298,7 @@ export default function App() {
     if (!target) return;
     const nextPinned = !target.pinned;
     handleUpdateNote(id, { pinned: nextPinned });
-    showToast(nextPinned ? 'পিন করা হয়েছে' : 'পিন সরানো হয়েছে');
+    showToast(nextPinned ? t.toastPinned : t.toastUnpinned);
   };
 
   const handleToggleArchive = (id: string) => {
@@ -304,7 +307,7 @@ export default function App() {
     handleUpdateNote(id, { archived: !target.archived, trashed: false });
     setActiveId(null);
     setMobileEditorOpen(false);
-    showToast('আর্কাইভ আপডেট হয়েছে');
+    showToast(t.toastArchiveUpdated);
   };
 
   const handleTrash = (id: string) => {
@@ -313,14 +316,14 @@ export default function App() {
       setActiveId(null);
       setMobileEditorOpen(false);
     }
-    showToast('ট্র্যাশে পাঠানো হয়েছে');
+    showToast(t.toastMovedToTrash);
   };
 
   const handleRestore = (id: string) => {
     handleUpdateNote(id, { trashed: false, archived: false });
     setActiveId(null);
     setMobileEditorOpen(false);
-    showToast('নোট ফিরিয়ে আনা হয়েছে');
+    showToast(t.toastRestored);
   };
 
   const handleDuplicate = (id: string) => {
@@ -335,29 +338,29 @@ export default function App() {
     };
     setNotes((prev) => [copy, ...prev]);
     setActiveId(copy.id);
-    showToast('নোট কপি হয়েছে');
+    showToast(t.toastDuplicated);
   };
 
   const handleCopyNote = async (title: string, body: string) => {
     const text = [title.trim(), body.trim()].filter(Boolean).join('\n\n');
     if (!text) {
-      showToast('কপি করার মতো লেখা নেই');
+      showToast(t.toastNothingToCopy);
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      showToast('নোট কপি হয়েছে');
+      showToast(t.toastCopied);
     } catch {
-      showToast('কপি করা যায়নি');
+      showToast(t.toastCopyFailed);
     }
   };
 
   const handleDeleteForever = (id: string) => {
     const target = notes.find((n) => n.id === id);
     setConfirmDialog({
-      title: 'স্থায়ীভাবে মুছে ফেলবেন?',
-      message: 'এই নোট স্থায়ীভাবে মুছে ফেলবেন? মুছলে আর ফেরত পাওয়া যাবে না।',
-      confirmLabel: 'স্থায়ীভাবে মুছুন',
+      title: t.confirmDeleteTitle,
+      message: t.confirmDeleteMsg,
+      confirmLabel: t.confirmDeleteBtn,
       danger: true,
       onConfirm: () => {
         if (target?.attachments?.length) {
@@ -370,7 +373,7 @@ export default function App() {
           setActiveId(null);
           setMobileEditorOpen(false);
         }
-        showToast('স্থায়ীভাবে মুছে ফেলা হয়েছে');
+        showToast(t.toastDeletedForever);
       },
     });
   };
@@ -380,8 +383,12 @@ export default function App() {
     value: KagozSettings[K]
   ) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
-    if (key === 'defaultTag' || key === 'defaultTitle') {
-      showToast('ডিফল্ট পছন্দ সেভ হয়েছে');
+    if (key === 'defaultTag' || key === 'defaultTitle' || key === 'language') {
+      const nextStrings =
+        key === 'language'
+          ? getStrings(value as KagozSettings['language'])
+          : t;
+      showToast(nextStrings.toastSettingsSaved);
     }
   };
 
@@ -393,7 +400,7 @@ export default function App() {
           notes,
           settings,
           media,
-          version: '1.3.0',
+          version: '1.5.0',
           exportedAt: new Date().toISOString(),
         },
         null,
@@ -406,18 +413,18 @@ export default function App() {
       );
       showToast(
         mode === 'native-saved'
-          ? 'Documents/KAGOZ ফোল্ডারে ব্যাকআপ সেভ হয়েছে'
-          : 'ব্যাকআপ ডাউনলোড হয়েছে'
+          ? t.toastBackupSavedNative
+          : t.toastBackupDownloaded
       );
     } catch {
-      showToast('ব্যাকআপ তৈরি করা যায়নি');
+      showToast(t.toastBackupFailed);
     }
   };
 
   const handleExportText = async () => {
     const activeList = notes.filter((n) => !n.trashed);
     if (activeList.length === 0) {
-      showToast('ডাউনলোড করার মতো কোনো নোট নেই');
+      showToast(t.toastNoNotesToExport);
       return;
     }
     try {
@@ -435,12 +442,10 @@ export default function App() {
         'KAGOZ Notes (TXT)'
       );
       showToast(
-        mode === 'native-saved'
-          ? 'Documents/KAGOZ ফোল্ডারে সেভ হয়েছে'
-          : 'TXT ফাইল ডাউনলোড হয়েছে'
+        mode === 'native-saved' ? t.toastFileSavedNative : t.toastTxtDownloaded
       );
     } catch {
-      showToast('TXT তৈরি করা যায়নি');
+      showToast(t.toastTxtFailed);
     }
   };
 
@@ -452,7 +457,7 @@ export default function App() {
         : notes.filter((n) => !n.trashed);
 
     if (list.length === 0) {
-      showToast('PDF করার মতো কোনো নোট নেই');
+      showToast(t.toastNoNotesForPdf);
       return;
     }
 
@@ -463,12 +468,10 @@ export default function App() {
           : 'kagoz-notes.pdf';
       const mode = await exportNotesToPdf(list, safeName);
       showToast(
-        mode === 'native-saved'
-          ? 'Documents/KAGOZ ফোল্ডারে PDF সেভ হয়েছে'
-          : 'PDF ডাউনলোড হয়েছে'
+        mode === 'native-saved' ? t.toastPdfSavedNative : t.toastPdfDownloaded
       );
     } catch {
-      showToast('PDF তৈরি করা যায়নি');
+      showToast(t.toastPdfFailed);
     }
   };
 
@@ -487,12 +490,10 @@ export default function App() {
         title
       );
       showToast(
-        mode === 'native-saved'
-          ? 'Documents/KAGOZ ফোল্ডারে সেভ হয়েছে'
-          : 'TXT ফাইল ডাউনলোড হয়েছে'
+        mode === 'native-saved' ? t.toastFileSavedNative : t.toastTxtDownloaded
       );
     } catch {
-      showToast('TXT তৈরি করা যায়নি');
+      showToast(t.toastTxtFailed);
     }
   };
 
@@ -502,11 +503,11 @@ export default function App() {
       const mode = await exportBlobFile(blob, filename, filename);
       showToast(
         mode === 'native-saved'
-          ? 'Documents/KAGOZ ফোল্ডারে ফাইল সেভ হয়েছে'
-          : 'ফাইল ডাউনলোড হয়েছে'
+          ? t.toastAttachmentSavedNative
+          : t.toastAttachmentDownloaded
       );
     } catch {
-      showToast('ফাইল ডাউনলোড করা যায়নি');
+      showToast(t.toastAttachmentFailed);
     }
   };
 
@@ -514,7 +515,7 @@ export default function App() {
     const title = target.title.trim() || 'KAGOZ Note';
     const body = target.body.trim();
     if (!target.title.trim() && !body) {
-      showToast('শেয়ার করার মতো লেখা নেই');
+      showToast(t.toastNothingToShare);
       return;
     }
 
@@ -546,7 +547,7 @@ export default function App() {
     const next: LockState = { enabled: true, pinHash };
     saveLockState(next);
     setLockState(next);
-    showToast('অ্যাপ লক চালু হয়েছে');
+    showToast(t.toastLockEnabled);
   };
 
   const handleChangePin = async (
@@ -559,7 +560,7 @@ export default function App() {
     const next: LockState = { enabled: true, pinHash };
     saveLockState(next);
     setLockState(next);
-    showToast('নতুন পিন সেভ হয়েছে');
+    showToast(t.toastPinUpdated);
     return true;
   };
 
@@ -569,7 +570,7 @@ export default function App() {
     saveLockState(DEFAULT_LOCK_STATE);
     setLockState(DEFAULT_LOCK_STATE);
     setIsLocked(false);
-    showToast('অ্যাপ লক বন্ধ করা হয়েছে');
+    showToast(t.toastLockDisabled);
     return true;
   };
 
@@ -627,18 +628,17 @@ export default function App() {
         };
 
         setConfirmDialog({
-          title: 'ব্যাকআপ রিস্টোর',
-          message:
-            'বর্তমান নোটের সঙ্গে ব্যাকআপের নোট যোগ করবেন? অথবা ব্যাকআপ দিয়ে সব প্রতিস্থাপন করতে পারেন।',
-          confirmLabel: 'যোগ করুন',
-          secondaryLabel: 'প্রতিস্থাপন করুন',
+          title: t.confirmRestoreTitle,
+          message: t.confirmRestoreMsg,
+          confirmLabel: t.confirmRestoreAdd,
+          secondaryLabel: t.confirmRestoreReplace,
           onConfirm: () => {
             void restoreMedia(false).then(() => {
               setNotes((prev) => [...imported, ...prev]);
               if (parsed.settings) {
                 setSettings((prev) => ({ ...prev, ...parsed.settings }));
               }
-              showToast('ব্যাকআপ রিস্টোর হয়েছে');
+              showToast(t.toastBackupRestored);
             });
           },
           onSecondary: () => {
@@ -647,15 +647,15 @@ export default function App() {
               if (parsed.settings) {
                 setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
               }
-              showToast('ব্যাকআপ রিস্টোর হয়েছে');
+              showToast(t.toastBackupRestored);
             });
           },
         });
       } catch {
         setConfirmDialog({
-          title: 'ত্রুটি',
-          message: 'এই ব্যাকআপ ফাইলটি সঠিক নয়।',
-          confirmLabel: 'ঠিক আছে',
+          title: t.confirmInvalidTitle,
+          message: t.confirmInvalidMsg,
+          confirmLabel: t.confirmOk,
           onConfirm: () => {},
         });
       }
@@ -665,13 +665,13 @@ export default function App() {
 
   const handleClearTrash = () => {
     if (counts.trash === 0) {
-      showToast('ট্র্যাশ আগে থেকেই খালি');
+      showToast(t.toastTrashAlreadyEmpty);
       return;
     }
     setConfirmDialog({
-      title: 'ট্র্যাশ খালি করবেন?',
-      message: `ট্র্যাশের ${counts.trash}টি নোট স্থায়ীভাবে মুছবেন?`,
-      confirmLabel: 'খালি করুন',
+      title: t.confirmEmptyTrashTitle,
+      message: t.confirmEmptyTrashMsg(counts.trash),
+      confirmLabel: t.confirmEmptyTrashBtn,
       danger: true,
       onConfirm: () => {
         notes
@@ -685,17 +685,16 @@ export default function App() {
         if (activeNote?.trashed) {
           setActiveId(null);
         }
-        showToast('ট্র্যাশ খালি হয়েছে');
+        showToast(t.toastTrashCleared);
       },
     });
   };
 
   const handleResetAll = () => {
     setConfirmDialog({
-      title: 'সব ডেটা রিসেট',
-      message:
-        'সব নোট ও সেটিংস মুছে ডিফল্ট অবস্থায় ফিরিয়ে আনবেন? আগে ব্যাকআপ নিন।',
-      confirmLabel: 'রিসেট করুন',
+      title: t.confirmResetTitle,
+      message: t.confirmResetMsg,
+      confirmLabel: t.confirmResetBtn,
       danger: true,
       onConfirm: () => {
         clearStorage();
@@ -706,7 +705,7 @@ export default function App() {
         setIsLocked(false);
         setActiveId(null);
         setSettingsOpen(false);
-        showToast('ডিফল্ট সেটিংসে ফিরেছে');
+        showToast(t.toastResetDone);
       },
     });
   };
@@ -719,12 +718,13 @@ export default function App() {
 
       {isLocked && lockState.enabled && lockState.pinHash ? (
         <>
-          <LockScreen onUnlock={handleUnlock} />
+          <LockScreen language={settings.language} onUnlock={handleUnlock} />
           {toastMsg && <div className="kagoz-toast">{toastMsg}</div>}
         </>
       ) : (
         <div className="kagoz-app">
           <Sidebar
+            language={settings.language}
             activeFilter={activeFilter}
             isHomeView={activeId === null}
             counts={counts}
@@ -799,11 +799,11 @@ export default function App() {
             onClearTrash={handleClearTrash}
             onResetAll={handleResetAll}
             onCheckUpdate={handleManualUpdateCheck}
-            onShowToast={showToast}
             onClose={() => setSettingsOpen(false)}
           />
 
           <ShareModal
+            language={settings.language}
             note={shareNote}
             onCopyNote={handleCopyNote}
             onExportPdf={handleExportPdf}
@@ -814,6 +814,7 @@ export default function App() {
           <AnimatePresence>
             {availableUpdate && (
               <UpdateModal
+                language={settings.language}
                 release={availableUpdate}
                 onRemindLater={(tagName) => setDismissedUpdateTag(tagName)}
                 onClose={() => setAvailableUpdate(null)}
@@ -822,6 +823,7 @@ export default function App() {
           </AnimatePresence>
 
           <ConfirmDialog
+            language={settings.language}
             dialog={confirmDialog}
             onClose={() => setConfirmDialog(null)}
           />

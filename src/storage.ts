@@ -32,6 +32,7 @@ export const FILTER_LABELS: Record<string, string> = {
 };
 
 export const DEFAULT_SETTINGS: KagozSettings = {
+  language: 'bn',
   theme: 'light',
   fontSize: '15',
   compact: false,

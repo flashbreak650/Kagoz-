@@ -7,18 +7,24 @@ import {
   CURRENT_RELEASE_TAG,
   openUpdateDownload,
 } from '../appUpdate';
+import { getStrings } from '../i18n';
+import { AppLanguage } from '../types';
 
 interface UpdateModalProps {
+  language: AppLanguage;
   release: AppReleaseInfo | null;
   onRemindLater: (tagName: string) => void;
   onClose: () => void;
 }
 
 export function UpdateModal({
+  language,
   release,
   onRemindLater,
   onClose,
 }: UpdateModalProps) {
+  const t = getStrings(language);
+
   useEffect(() => {
     if (!release) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -33,9 +39,9 @@ export function UpdateModal({
   const isNative = Capacitor.isNativePlatform();
   const downloadTarget = release.apkUrl || release.htmlUrl;
   const metaItems = [
-    `নতুন: ${release.tagName}`,
-    `বর্তমান: ${CURRENT_RELEASE_TAG}`,
-    release.apkSizeLabel ? `সাইজ: ${release.apkSizeLabel}` : '',
+    `${t.updateNewLabel}: ${release.tagName}`,
+    `${t.updateCurrentLabel}: ${CURRENT_RELEASE_TAG}`,
+    release.apkSizeLabel ? `${t.updateSizeLabel}: ${release.apkSizeLabel}` : '',
     release.publishedAt ? release.publishedAt : '',
   ].filter(Boolean);
 
@@ -45,7 +51,7 @@ export function UpdateModal({
       style={{ zIndex: 58 }}
       role="dialog"
       aria-modal="true"
-      aria-label="নতুন আপডেট পাওয়া গেছে"
+      aria-label={t.updateKicker}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -61,11 +67,11 @@ export function UpdateModal({
           <div className="kagoz-update-brand">
             <img
               src="/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
-              alt="KAGOZ লোগো"
+              alt="KAGOZ"
               className="kagoz-update-logo"
             />
             <div style={{ minWidth: 0 }}>
-              <div className="kagoz-update-kicker">নতুন সংস্করণ প্রস্তুত</div>
+              <div className="kagoz-update-kicker">{t.updateKicker}</div>
               <h2 className="kagoz-update-title">{release.releaseName}</h2>
             </div>
           </div>
@@ -73,7 +79,7 @@ export function UpdateModal({
             type="button"
             className="kagoz-close"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t.closeBtn}
             style={{ minWidth: 44, minHeight: 44 }}
           >
             <X size={20} strokeWidth={1.8} />
@@ -90,7 +96,7 @@ export function UpdateModal({
         </div>
 
         <div className="kagoz-update-notes">
-          <div className="kagoz-update-notes-label">এই আপডেটে যা থাকছে</div>
+          <div className="kagoz-update-notes-label">{t.updateWhatsNew}</div>
           <ul>
             {release.notes.map((line, i) => (
               <li key={`${i}-${line.slice(0, 12)}`}>{line}</li>
@@ -98,10 +104,7 @@ export function UpdateModal({
           </ul>
         </div>
 
-        <p className="kagoz-update-hint">
-          আপডেট ইনস্টল করলে আপনার সংরক্ষিত সব নোট, ছবি, ভয়েস ও সেটিংস অক্ষত
-          থাকবে।
-        </p>
+        <p className="kagoz-update-hint">{t.updateSafeNote}</p>
 
         <div className="kagoz-update-actions">
           <button
@@ -113,7 +116,7 @@ export function UpdateModal({
               onClose();
             }}
           >
-            পরে করব
+            {t.updateLater}
           </button>
 
           <div className="kagoz-update-primarywrap">
@@ -131,7 +134,7 @@ export function UpdateModal({
                   onClick={() => void openUpdateDownload(release.htmlUrl)}
                 >
                   <ExternalLink size={14} strokeWidth={1.8} />
-                  <span>বিস্তারিত</span>
+                  <span>{t.updateDetails}</span>
                 </button>
                 <button
                   type="button"
@@ -143,7 +146,7 @@ export function UpdateModal({
                   }}
                 >
                   <Download size={15} strokeWidth={2} />
-                  <span>এখনই আপডেট করুন</span>
+                  <span>{t.updateNowNative}</span>
                 </button>
               </>
             ) : (
@@ -162,7 +165,7 @@ export function UpdateModal({
                   }}
                 >
                   <ExternalLink size={14} strokeWidth={1.8} />
-                  <span>বিস্তারিত</span>
+                  <span>{t.updateDetails}</span>
                 </a>
                 <a
                   href={downloadTarget}
@@ -174,7 +177,7 @@ export function UpdateModal({
                   onClick={() => onClose()}
                 >
                   <Download size={15} strokeWidth={2} />
-                  <span>APK ডাউনলোড করুন</span>
+                  <span>{t.updateNowWeb}</span>
                 </a>
               </>
             )}
