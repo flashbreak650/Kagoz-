@@ -1,0 +1,17 @@
+{
+  "name": "KAGOZ — Quiet Notepad",
+  "short_name": "KAGOZ",
+  "description": "A calm, local-first bilingual notebook for organizing thoughts, notes, and collections.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#282d27",
+  "theme_color": "#282d27",
+  "icons": [
+    {
+      "src": "/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
