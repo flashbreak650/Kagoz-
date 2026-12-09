@@ -1,0 +1,8 @@
+{
+  "appId": "com.kagoz.notepad",
+  "appName": "KAGOZ",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#282d27"
+  }
+}

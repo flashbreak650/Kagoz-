@@ -1,0 +1,111 @@
+name: Build Android APK & Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Initialize Capacitor Android project
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply KAGOZ launcher icon
+        run: |
+          python3 -m venv /tmp/iconenv
+          /tmp/iconenv/bin/pip install --quiet pillow
+          /tmp/iconenv/bin/python - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = "public/assets/aistudio/IMG-20261209-WA0027_634514bc.jpg"
+          res_dir = "android/app/src/main/res"
+          img = Image.open(src).convert("RGBA")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = img.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              mask = Image.new("L", (px, px), 0)
+              draw = ImageDraw.Draw(mask)
+              draw.ellipse((0, 0, px - 1, px - 1), fill=255)
+              round_img = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+              round_img.paste(resized, (0, 0), mask)
+              round_img.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+          PY
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+
+      - name: Build & sign Android Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "Found APK: $UNSIGNED_APK"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          keytool -genkeypair -v \
+            -keystore kagoz-release.keystore \
+            -alias kagoz \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass kagoz1234 -keypass kagoz1234 \
+            -dname "CN=KAGOZ, OU=Mobile, O=KAGOZ, L=Dhaka, C=BD"
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks kagoz-release.keystore \
+            --ks-key-alias kagoz \
+            --ks-pass pass:kagoz1234 \
+            --key-pass pass:kagoz1234 \
+            --out ../KAGOZ.apk \
+            app-release-aligned.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.${{ github.run_number }}
+          name: KAGOZ v1.2.${{ github.run_number }}
+          body: |
+            KAGOZ Quiet Notepad — Android APK
+            - K logo icon & opening splash animation
+            - Full-screen tabbed Settings page
+            - PIN App Lock, PDF export & Note Share
+          files: KAGOZ.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
