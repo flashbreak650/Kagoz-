@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   Archive,
   ArrowLeft,
+  Camera,
   Check,
   CheckSquare,
   Clock,
@@ -11,7 +12,9 @@ import {
   FileDown,
   Hash,
   Home,
+  Image as ImageIcon,
   List,
+  Mic,
   Minus,
   MoreHorizontal,
   PenLine,
@@ -20,8 +23,24 @@ import {
   RotateCcw,
   SeparatorHorizontal,
   Share2,
+  Square,
   Trash2,
+  X,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import {
+  Camera as CapacitorCamera,
+  CameraResultType,
+  CameraSource,
+} from '@capacitor/camera';
+import { CameraModal } from './CameraModal';
+import {
+  blobToDataUrl,
+  compressImageData,
+  deleteMediaData,
+  loadManyMediaData,
+  saveMediaData,
+} from '../mediaDb';
 import {
   COLLECTION_TAGS,
   NOTE_COLORS,
@@ -33,6 +52,7 @@ import {
   FilterValue,
   KagozSettings,
   Note,
+  NoteAttachment,
   ThemeMode,
 } from '../types';
 
@@ -69,10 +89,19 @@ interface NoteEditorProps {
   onExportPdf: (targetNote?: Note) => void;
   onCopyNote: (title: string, body: string) => void;
   onShareNote: (targetNote: Note) => void;
+  onExportAttachment: (filename: string, dataUrl: string) => void;
+  onShowToast: (msg: string) => void;
   visibleOnMobile: boolean;
 }
 
-const FONT_STEPS = ['13', '15', '17', '19'];
+const FONT_STEPS = ['13', '15', '17', '19', '21'];
+
+function formatDuration(seconds?: number): string {
+  const total = Math.max(0, Math.round(seconds ?? 0));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export function NoteEditor({
   note,
@@ -99,13 +128,31 @@ export function NoteEditor({
   onExportPdf,
   onCopyNote,
   onShareNote,
+  onExportAttachment,
+  onShowToast,
   visibleOnMobile,
 }: NoteEditorProps) {
   const [draftTitle, setDraftTitle] = useState(note?.title ?? '');
   const [draftBody, setDraftBody] = useState(note?.body ?? '');
   const [dirty, setDirty] = useState(false);
   const [showActions, setShowActions] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(
+    null
+  );
+
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordSecondsRef = useRef(0);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const allNotesRef = useRef(allNotes);
+  allNotesRef.current = allNotes;
 
   const syncTextareaHeight = useCallback(() => {
     const el = bodyTextareaRef.current;
@@ -114,11 +161,55 @@ export function NoteEditor({
     el.style.height = `${Math.max(240, el.scrollHeight)}px`;
   }, []);
 
+  const attachmentIdsKey = (note?.attachments ?? []).map((a) => a.id).join(',');
+
+  useEffect(() => {
+    let cancelled = false;
+    const ids = (note?.attachments ?? []).map((a) => a.id);
+    if (ids.length === 0) {
+      setMediaUrls({});
+      return;
+    }
+    void loadManyMediaData(ids).then((loaded) => {
+      if (!cancelled) {
+        setMediaUrls(loaded);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [note?.id, attachmentIdsKey]);
+
+  const stopRecorderCleanup = useCallback(() => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current?.state === 'recording') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      stopRecorderCleanup();
+    };
+  }, [stopRecorderCleanup]);
+
   useEffect(() => {
     setDraftTitle(note?.title ?? '');
     setDraftBody(note?.body ?? '');
     setDirty(false);
     setShowActions(false);
+    setLightbox(null);
   }, [note?.id]);
 
   useEffect(() => {
@@ -136,6 +227,7 @@ export function NoteEditor({
     settings.fontSize,
     settings.lineHeight,
     visibleOnMobile,
+    attachmentIdsKey,
   ]);
 
   useEffect(() => {
@@ -205,6 +297,210 @@ export function NoteEditor({
     onUpdateSetting('fontSize', FONT_STEPS[nextIdx]);
   };
 
+  const attachMediaToNote = useCallback(
+    async (targetNoteId: string, attachment: NoteAttachment, dataUrl: string) => {
+      await saveMediaData(attachment.id, dataUrl);
+      setMediaUrls((prev) => ({ ...prev, [attachment.id]: dataUrl }));
+      const latestNote = allNotesRef.current.find((n) => n.id === targetNoteId);
+      const nextAttachments = [...(latestNote?.attachments ?? []), attachment];
+      onUpdateNote(targetNoteId, { attachments: nextAttachments });
+    },
+    [onUpdateNote]
+  );
+
+  const savePhotoFromDataUrl = async (targetNoteId: string, rawDataUrl: string) => {
+    const compressed = await compressImageData(rawDataUrl);
+    const id = crypto.randomUUID();
+    const attachment: NoteAttachment = {
+      id,
+      kind: 'photo',
+      name: `kagoz-photo-${Date.now()}.jpg`,
+      mimeType: 'image/jpeg',
+      createdAt: Date.now(),
+    };
+    await attachMediaToNote(targetNoteId, attachment, compressed);
+    onShowToast('ছবি নোটে সেভ হয়েছে');
+  };
+
+  const handleOpenCamera = async () => {
+    if (!note) return;
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await CapacitorCamera.requestPermissions({
+          permissions: ['camera', 'photos'],
+        });
+        const photo = await CapacitorCamera.getPhoto({
+          quality: 85,
+          allowEditing: false,
+          resultType: CameraResultType.DataUrl,
+          source: CameraSource.Camera,
+        });
+        if (photo.dataUrl) {
+          await savePhotoFromDataUrl(note.id, photo.dataUrl);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (!msg.includes('cancel')) {
+          onShowToast('ক্যামেরা চালু করা যায়নি। পারমিশন চেক করুন।');
+        }
+      }
+      return;
+    }
+    setCameraOpen(true);
+  };
+
+  const handlePickPhoto = async () => {
+    if (!note) return;
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await CapacitorCamera.requestPermissions({ permissions: ['photos'] });
+        const photo = await CapacitorCamera.getPhoto({
+          quality: 85,
+          allowEditing: false,
+          resultType: CameraResultType.DataUrl,
+          source: CameraSource.Photos,
+        });
+        if (photo.dataUrl) {
+          await savePhotoFromDataUrl(note.id, photo.dataUrl);
+          return;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (msg.includes('cancel')) return;
+      }
+    }
+    photoInputRef.current?.click();
+  };
+
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !note) return;
+    try {
+      const compressed = await compressImageData(file);
+      const id = crypto.randomUUID();
+      const attachment: NoteAttachment = {
+        id,
+        kind: 'photo',
+        name: file.name || `kagoz-photo-${Date.now()}.jpg`,
+        mimeType: 'image/jpeg',
+        createdAt: Date.now(),
+      };
+      await attachMediaToNote(note.id, attachment, compressed);
+      onShowToast('ছবি নোটে সেভ হয়েছে');
+    } catch {
+      onShowToast('ছবি সেভ করা যায়নি');
+    }
+  };
+
+  const handleToggleVoiceRecording = async () => {
+    if (!note) return;
+    if (recording && mediaRecorderRef.current) {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopRecorderCleanup();
+        setRecording(false);
+      }
+      return;
+    }
+
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      onShowToast('এই ডিভাইসে ভয়েস রেকর্ডিং সাপোর্ট করে না');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const targetNoteId = note.id;
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      recordSecondsRef.current = 0;
+      setRecordSeconds(0);
+
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg',
+      ];
+      const chosenMime =
+        candidates.find((t) => MediaRecorder.isTypeSupported?.(t)) ?? '';
+      const recorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
+
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stopRecorderCleanup();
+        setRecording(false);
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        const mimeType = recorder.mimeType || chosenMime || 'audio/webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size === 0) return;
+
+        try {
+          const dataUrl = await blobToDataUrl(blob);
+          const ext = mimeType.includes('mp4')
+            ? 'm4a'
+            : mimeType.includes('ogg')
+              ? 'ogg'
+              : 'webm';
+          const id = crypto.randomUUID();
+          const attachment: NoteAttachment = {
+            id,
+            kind: 'voice',
+            name: `kagoz-voice-${Date.now()}.${ext}`,
+            mimeType,
+            durationSec: Math.max(1, recordSecondsRef.current),
+            createdAt: Date.now(),
+          };
+          await attachMediaToNote(targetNoteId, attachment, dataUrl);
+          onShowToast('ভয়েস নোট সেভ হয়েছে');
+        } catch {
+          onShowToast('ভয়েস সেভ করা যায়নি');
+        }
+      };
+
+      recorder.start(250);
+      setRecording(true);
+      recordTimerRef.current = window.setInterval(() => {
+        recordSecondsRef.current += 1;
+        setRecordSeconds(recordSecondsRef.current);
+      }, 1000);
+    } catch {
+      stopRecorderCleanup();
+      setRecording(false);
+      onShowToast('মাইক্রোফোন পারমিশন পাওয়া যায়নি');
+    }
+  };
+
+  const handleRemoveAttachment = async (attachmentId: string) => {
+    if (!note) return;
+    const nextList = (note.attachments ?? []).filter(
+      (a) => a.id !== attachmentId
+    );
+    onUpdateNote(note.id, { attachments: nextList });
+    await deleteMediaData(attachmentId);
+    setMediaUrls((prev) => {
+      const next = { ...prev };
+      delete next[attachmentId];
+      return next;
+    });
+    onShowToast('সংযুক্তি মুছে ফেলা হয়েছে');
+  };
+
   const wordCount = countWords(draftBody);
   const pinnedAndRecent = allNotes
     .filter((n) => !n.archived && !n.trashed)
@@ -212,6 +508,9 @@ export function NoteEditor({
       (a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated
     )
     .slice(0, 5);
+  const noteAttachments = note?.attachments ?? [];
+  const photoAttachments = noteAttachments.filter((a) => a.kind === 'photo');
+  const voiceAttachments = noteAttachments.filter((a) => a.kind === 'voice');
 
   return (
     <section
@@ -466,6 +765,7 @@ export function NoteEditor({
                     ['15', 'মাঝারি'],
                     ['17', 'বড়'],
                     ['19', 'অতিরিক্ত বড়'],
+                    ['21', 'বিশাল'],
                   ].map(([sz, label]) => (
                     <button
                       key={sz}
@@ -795,6 +1095,57 @@ export function NoteEditor({
 
             <span className="kagoz-writesep" aria-hidden="true" />
 
+            <div className="kagoz-writegroup" aria-label="ভয়েস ও ছবি">
+              <button
+                type="button"
+                className={`kagoz-toolbtn ${recording ? 'recording' : ''}`}
+                onClick={() => void handleToggleVoiceRecording()}
+                title={recording ? 'রেকর্ডিং থামান' : 'ভয়েস রেকর্ড করুন'}
+              >
+                {recording ? (
+                  <>
+                    <Square size={13} strokeWidth={2.2} />
+                    <span>{formatDuration(recordSeconds)} থামান</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic size={14} strokeWidth={1.8} />
+                    <span>ভয়েস</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="kagoz-toolbtn"
+                onClick={() => void handleOpenCamera()}
+                title="ক্যামেরা দিয়ে ছবি তুলুন"
+              >
+                <Camera size={14} strokeWidth={1.8} />
+                <span>ক্যামেরা</span>
+              </button>
+
+              <button
+                type="button"
+                className="kagoz-toolbtn"
+                onClick={() => void handlePickPhoto()}
+                title="ফোন থেকে ছবি যোগ করুন"
+              >
+                <ImageIcon size={14} strokeWidth={1.8} />
+                <span>ছবি</span>
+              </button>
+
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => void handlePhotoFileChange(e)}
+              />
+            </div>
+
+            <span className="kagoz-writesep" aria-hidden="true" />
+
             <div className="kagoz-writegroup" aria-label="নোটের রং">
               {NOTE_COLORS.map((c) => (
                 <button
@@ -832,6 +1183,114 @@ export function NoteEditor({
               value={draftBody}
               onChange={(e) => handleBodyChange(e.target.value)}
             />
+
+            {noteAttachments.length > 0 && (
+              <div className="kagoz-attachments">
+                <div className="kagoz-attachments-head">
+                  <span>সংযুক্ত ফাইল ও মিডিয়া</span>
+                  <span>{noteAttachments.length}টি</span>
+                </div>
+
+                {photoAttachments.length > 0 && (
+                  <div className="kagoz-photos-grid">
+                    {photoAttachments.map((photo) => {
+                      const src = mediaUrls[photo.id];
+                      if (!src) return null;
+                      return (
+                        <div key={photo.id} className="kagoz-photo-card">
+                          <img
+                            src={src}
+                            alt={photo.name}
+                            onClick={() =>
+                              setLightbox({ url: src, name: photo.name })
+                            }
+                          />
+                          <div className="kagoz-photo-actions no-print">
+                            <button
+                              type="button"
+                              className="kagoz-photo-btn"
+                              onClick={() => onExportAttachment(photo.name, src)}
+                              aria-label="ছবি ডাউনলোড করুন"
+                              title="ডাউনলোড"
+                            >
+                              <Download size={13} strokeWidth={2} />
+                            </button>
+                            <button
+                              type="button"
+                              className="kagoz-photo-btn"
+                              onClick={() => void handleRemoveAttachment(photo.id)}
+                              aria-label="ছবি মুছুন"
+                              title="মুছুন"
+                            >
+                              <Trash2 size={13} strokeWidth={2} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {voiceAttachments.length > 0 && (
+                  <div className="kagoz-voice-list">
+                    {voiceAttachments.map((voice, idx) => {
+                      const src = mediaUrls[voice.id];
+                      if (!src) return null;
+                      return (
+                        <div key={voice.id} className="kagoz-voice-card">
+                          <div className="kagoz-voice-top">
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                fontWeight: 600,
+                              }}
+                            >
+                              <Mic size={14} strokeWidth={1.9} />
+                              <span>ভয়েস নোট #{idx + 1}</span>
+                              {typeof voice.durationSec === 'number' && (
+                                <small style={{ color: 'var(--muted)' }}>
+                                  ({formatDuration(voice.durationSec)})
+                                </small>
+                              )}
+                            </span>
+                            <div
+                              className="no-print"
+                              style={{ display: 'flex', gap: 4 }}
+                            >
+                              <button
+                                type="button"
+                                className="kagoz-icon"
+                                style={{ width: 28, height: 28, minWidth: 28 }}
+                                onClick={() => onExportAttachment(voice.name, src)}
+                                aria-label="ভয়েস ডাউনলোড করুন"
+                                title="ডাউনলোড"
+                              >
+                                <Download size={14} strokeWidth={1.8} />
+                              </button>
+                              <button
+                                type="button"
+                                className="kagoz-icon"
+                                style={{ width: 28, height: 28, minWidth: 28 }}
+                                onClick={() =>
+                                  void handleRemoveAttachment(voice.id)
+                                }
+                                aria-label="ভয়েস মুছুন"
+                                title="মুছুন"
+                              >
+                                <Trash2 size={14} strokeWidth={1.8} />
+                              </button>
+                            </div>
+                          </div>
+                          <audio controls src={src} preload="metadata" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="kagoz-sheetfoot">
               <span>KAGOZ</span>
@@ -881,6 +1340,61 @@ export function NoteEditor({
             </button>
           </div>
         </>
+      )}
+
+      <CameraModal
+        open={cameraOpen}
+        onCapture={(dataUrl) => {
+          setCameraOpen(false);
+          if (note) {
+            void savePhotoFromDataUrl(note.id, dataUrl);
+          }
+        }}
+        onPickFileFallback={() => photoInputRef.current?.click()}
+        onClose={() => setCameraOpen(false)}
+      />
+
+      {lightbox && (
+        <div
+          className="kagoz-lightbox no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ছবি প্রিভিউ"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightbox(null);
+          }}
+        >
+          <div className="kagoz-lightbox-bar">
+            <span style={{ fontSize: 13 }}>{lightbox.name}</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="kagoz-secondary"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+                onClick={() => onExportAttachment(lightbox.name, lightbox.url)}
+              >
+                <Download size={14} strokeWidth={1.8} />
+                <span>ডাউনলোড</span>
+              </button>
+              <button
+                type="button"
+                className="kagoz-close"
+                style={{ color: '#f4f0e5' }}
+                onClick={() => setLightbox(null)}
+                aria-label="বন্ধ করুন"
+              >
+                <X size={20} strokeWidth={1.8} />
+              </button>
+            </div>
+          </div>
+          <div className="kagoz-lightbox-imgwrap">
+            <img src={lightbox.url} alt={lightbox.name} />
+          </div>
+        </div>
       )}
     </section>
   );

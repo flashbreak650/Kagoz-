@@ -4,6 +4,17 @@ export type SystemFilter = 'All notes' | 'Pinned' | 'Archive' | 'Trash';
 export type CollectionTag = 'Personal' | 'Work' | 'Ideas' | 'Journal' | 'Study' | 'Important';
 export type FilterValue = SystemFilter | CollectionTag;
 
+export type AttachmentKind = 'photo' | 'voice';
+
+export interface NoteAttachment {
+  id: string;
+  kind: AttachmentKind;
+  name: string;
+  mimeType: string;
+  durationSec?: number;
+  createdAt: number;
+}
+
 export interface Note {
   id: string;
   title: string;
@@ -14,6 +25,7 @@ export interface Note {
   archived: boolean;
   trashed: boolean;
   updated: number;
+  attachments?: NoteAttachment[];
 }
 
 export interface KagozSettings {

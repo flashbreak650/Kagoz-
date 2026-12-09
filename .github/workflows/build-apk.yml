@@ -38,6 +38,49 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Configure Android permissions & version
+        run: |
+          python3 - <<'PY'
+          import re
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              manifest = f.read()
+
+          perms = [
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
+              '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+              '<uses-feature android:name="android.hardware.microphone" android:required="false" />',
+          ]
+          missing = [p for p in perms if p not in manifest]
+          if missing:
+              inject = "\n    ".join(missing)
+              manifest = re.sub(
+                  r"(<manifest[^>]*>)",
+                  r"\1\n    " + inject,
+                  manifest,
+                  count=1,
+              )
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(manifest)
+
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              gradle = f.read()
+
+          run_num = int("${{ github.run_number }}")
+          gradle = re.sub(r"versionCode\s+\d+", f"versionCode {10 + run_num}", gradle)
+          gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.3.0"', gradle)
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(gradle)
+          PY
+
       - name: Apply KAGOZ launcher icon
         run: |
           python3 -m venv /tmp/iconenv
@@ -136,13 +179,14 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.${{ github.run_number }}
-          name: KAGOZ v1.2.${{ github.run_number }}
+          tag_name: v1.3.${{ github.run_number }}
+          name: KAGOZ v1.3.${{ github.run_number }}
           body: |
-            KAGOZ Quiet Notepad — Android APK
-            - K logo icon & opening splash animation
-            - Full-screen tabbed Settings page
-            - PIN App Lock, PDF export & Note Share
+            KAGOZ Quiet Notepad v1.3.0 — Android APK
+            - Fixed Android APK file downloads & backups (Documents/KAGOZ + Share)
+            - Voice recording, Camera capture, and Photo attachments saved inside notes
+            - Android Camera, Photos, and Microphone permissions support
+            - 21px font option, safe-area sizing, K splash animation, and PIN App Lock
           files: KAGOZ.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Camera,
   Database,
   Download,
   Eye,
@@ -9,6 +10,7 @@ import {
   FileText,
   KeyRound,
   Lock,
+  Mic,
   Palette,
   PenTool,
   RotateCcw,
@@ -17,6 +19,8 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Camera as CapacitorCamera } from '@capacitor/camera';
 import { COLLECTION_TAGS, NOTE_COLORS } from '../storage';
 import { KagozSettings, SettingsTab, SortMode, ThemeMode } from '../types';
 
@@ -38,8 +42,11 @@ interface SettingsPageProps {
   onExportPdf: () => void;
   onClearTrash: () => void;
   onResetAll: () => void;
+  onShowToast: (msg: string) => void;
   onClose: () => void;
 }
+
+type PermStatus = 'granted' | 'denied' | 'prompt' | 'unknown';
 
 const TABS: {
   id: SettingsTab;
@@ -67,6 +74,7 @@ export function SettingsPage({
   onExportPdf,
   onClearTrash,
   onResetAll,
+  onShowToast,
   onClose,
 }: SettingsPageProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +89,16 @@ export function SettingsPage({
   const [pinError, setPinError] = useState('');
   const [submittingPin, setSubmittingPin] = useState(false);
 
+  const [permState, setPermState] = useState<{
+    camera: PermStatus;
+    photos: PermStatus;
+    microphone: PermStatus;
+  }>({
+    camera: 'unknown',
+    photos: 'unknown',
+    microphone: 'unknown',
+  });
+
   const resetPinFields = () => {
     setCurrentPin('');
     setNewPin('');
@@ -88,11 +106,62 @@ export function SettingsPage({
     setPinError('');
   };
 
+  const refreshPermissions = async () => {
+    const next: {
+      camera: PermStatus;
+      photos: PermStatus;
+      microphone: PermStatus;
+    } = { camera: 'unknown', photos: 'unknown', microphone: 'unknown' };
+
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const res = await CapacitorCamera.checkPermissions();
+        next.camera =
+          res.camera === 'granted'
+            ? 'granted'
+            : res.camera === 'denied'
+              ? 'denied'
+              : 'prompt';
+        next.photos =
+          res.photos === 'granted' || res.photos === 'limited'
+            ? 'granted'
+            : res.photos === 'denied'
+              ? 'denied'
+              : 'prompt';
+      } catch {
+        // ignore
+      }
+    } else if (navigator.permissions?.query) {
+      try {
+        const cam = await navigator.permissions.query({
+          name: 'camera' as PermissionName,
+        });
+        next.camera = cam.state as PermStatus;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (navigator.permissions?.query) {
+      try {
+        const mic = await navigator.permissions.query({
+          name: 'microphone' as PermissionName,
+        });
+        next.microphone = mic.state as PermStatus;
+      } catch {
+        // ignore
+      }
+    }
+
+    setPermState(next);
+  };
+
   useEffect(() => {
     if (!open) {
       resetPinFields();
       return;
     }
+    void refreshPermissions();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -101,6 +170,66 @@ export function SettingsPage({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const formatPermLabel = (status: PermStatus) => {
+    if (status === 'granted') return 'অনুমতি দেওয়া আছে';
+    if (status === 'denied') return 'বন্ধ করা আছে';
+    if (status === 'prompt') return 'প্রয়োজনে চাইবে';
+    return 'যাচাই করুন';
+  };
+
+  const handleRequestCameraPhotos = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const res = await CapacitorCamera.requestPermissions({
+          permissions: ['camera', 'photos'],
+        });
+        const granted =
+          res.camera === 'granted' ||
+          res.photos === 'granted' ||
+          res.photos === 'limited';
+        await refreshPermissions();
+        onShowToast(
+          granted
+            ? 'ক্যামেরা ও ফটো পারমিশন চালু হয়েছে'
+            : 'ক্যামেরা বা ফটো পারমিশন মঞ্জুর হয়নি'
+        );
+      } catch {
+        onShowToast('পারমিশন নেওয়া যায়নি');
+      }
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onShowToast('এই ব্রাউজারে ক্যামেরা পারমিশন সাপোর্ট নেই');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setPermState((p) => ({ ...p, camera: 'granted', photos: 'granted' }));
+      onShowToast('ক্যামেরা পারমিশন চালু হয়েছে');
+    } catch {
+      setPermState((p) => ({ ...p, camera: 'denied' }));
+      onShowToast('ক্যামেরা পারমিশন পাওয়া যায়নি');
+    }
+  };
+
+  const handleRequestMicrophone = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onShowToast('এই ডিভাইসে মাইক্রোফোন সাপোর্ট নেই');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setPermState((p) => ({ ...p, microphone: 'granted' }));
+      onShowToast('মাইক্রোফোন পারমিশন চালু হয়েছে');
+    } catch {
+      setPermState((p) => ({ ...p, microphone: 'denied' }));
+      onShowToast('মাইক্রোফোন পারমিশন পাওয়া যায়নি');
+    }
+  };
 
   const sanitizePin = (val: string) => val.replace(/\D/g, '').slice(0, 6);
 
@@ -238,10 +367,11 @@ export function SettingsPage({
                       onUpdateSetting('fontSize', e.target.value)
                     }
                   >
-                    <option value="13">ছোট</option>
-                    <option value="15">মাঝারি</option>
-                    <option value="17">বড়</option>
-                    <option value="19">অতিরিক্ত বড়</option>
+                    <option value="13">ছোট (13px)</option>
+                    <option value="15">মাঝারি (15px)</option>
+                    <option value="17">বড় (17px)</option>
+                    <option value="19">অতিরিক্ত বড় (19px)</option>
+                    <option value="21">বিশাল (21px)</option>
                   </select>
                 </div>
 
@@ -393,6 +523,7 @@ export function SettingsPage({
           )}
 
           {activeTab === 'security' && (
+            <>
             <div className="kagoz-settings-card">
               <div className="kagoz-settinggroup">
                 <h3>অ্যাপ লক ও সিকিউরিটি</h3>
@@ -739,6 +870,52 @@ export function SettingsPage({
                 </div>
               </div>
             </div>
+
+            <div className="kagoz-settings-card" style={{ marginTop: 14 }}>
+              <div className="kagoz-settinggroup">
+                <h3>অ্যাপ পারমিশন (ক্যামেরা, ফটো ও মাইক্রোফোন)</h3>
+                <div className="kagoz-settingrow">
+                  <div>
+                    ক্যামেরা ও গ্যালারি ফটো
+                    <small>{formatPermLabel(permState.camera)}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="kagoz-secondary"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                    onClick={() => void handleRequestCameraPhotos()}
+                  >
+                    <Camera size={14} strokeWidth={1.8} />
+                    <span>অনুমতি দিন</span>
+                  </button>
+                </div>
+
+                <div className="kagoz-settingrow">
+                  <div>
+                    ভয়েস রেকর্ডিং মাইক্রোফোন
+                    <small>{formatPermLabel(permState.microphone)}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="kagoz-secondary"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                    onClick={() => void handleRequestMicrophone()}
+                  >
+                    <Mic size={14} strokeWidth={1.8} />
+                    <span>অনুমতি দিন</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
           )}
 
           {activeTab === 'backup' && (
@@ -798,7 +975,7 @@ export function SettingsPage({
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".json,application/json"
+                      accept="application/json,.json,text/plain,*/*"
                       hidden
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -874,7 +1051,7 @@ export function SettingsPage({
                   <div className="kagoz-settingrow">
                     <div>
                       KAGOZ Notepad
-                      <small>Version 1.2</small>
+                      <small>Version 1.3.0</small>
                     </div>
                   </div>
                 </div>

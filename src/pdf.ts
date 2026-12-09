@@ -1,3 +1,4 @@
+import { exportBlobFile } from './fileExport';
 import { Note } from './types';
 
 const PAGE_W = 1240;
@@ -174,7 +175,7 @@ function createCanvasPage(): {
 export async function exportNotesToPdf(
   notesToExport: Note[],
   filename: string
-): Promise<void> {
+): Promise<'native-saved' | 'web'> {
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
@@ -291,13 +292,5 @@ export async function exportNotesToPdf(
     dataUrlToBytes(c.toDataURL('image/jpeg', 0.92))
   );
   const pdfBlob = buildPdfFromJpegs(jpegs);
-
-  const url = URL.createObjectURL(pdfBlob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  return exportBlobFile(pdfBlob, filename, 'KAGOZ PDF');
 }

@@ -8,6 +8,13 @@ import { SettingsPage } from './components/SettingsPage';
 import { ShareModal } from './components/ShareModal';
 import { Sidebar } from './components/Sidebar';
 import { SplashScreen } from './components/SplashScreen';
+import { exportBlobFile } from './fileExport';
+import {
+  clearAllMediaData,
+  deleteMediaData,
+  loadAllMediaData,
+  saveMediaData,
+} from './mediaDb';
 import { exportNotesToPdf } from './pdf';
 import {
   COLLECTION_TAGS,
@@ -32,15 +39,16 @@ import {
   Note,
 } from './types';
 
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',');
+  const mimeMatch = header?.match(/data:([^;]+)/);
+  const mimeType = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+  const binary = atob(base64 ?? '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
 }
 
 export default function App() {
@@ -304,12 +312,18 @@ export default function App() {
   };
 
   const handleDeleteForever = (id: string) => {
+    const target = notes.find((n) => n.id === id);
     setConfirmDialog({
       title: 'স্থায়ীভাবে মুছে ফেলবেন?',
       message: 'এই নোট স্থায়ীভাবে মুছে ফেলবেন? মুছলে আর ফেরত পাওয়া যাবে না।',
       confirmLabel: 'স্থায়ীভাবে মুছুন',
       danger: true,
       onConfirm: () => {
+        if (target?.attachments?.length) {
+          target.attachments.forEach((a) => {
+            void deleteMediaData(a.id);
+          });
+        }
         setNotes((prev) => prev.filter((n) => n.id !== id));
         if (activeId === id) {
           setActiveId(null);
@@ -330,38 +344,63 @@ export default function App() {
     }
   };
 
-  const handleExportBackup = () => {
-    const payload = JSON.stringify(
-      { notes, settings, exportedAt: new Date().toISOString() },
-      null,
-      2
-    );
-    downloadBlob(
-      new Blob([payload], { type: 'application/json' }),
-      'kagoz-backup.json'
-    );
-    showToast('ব্যাকআপ ডাউনলোড হয়েছে');
+  const handleExportBackup = async () => {
+    try {
+      const media = await loadAllMediaData();
+      const payload = JSON.stringify(
+        {
+          notes,
+          settings,
+          media,
+          version: '1.3.0',
+          exportedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      );
+      const mode = await exportBlobFile(
+        new Blob([payload], { type: 'application/json' }),
+        'kagoz-backup.json',
+        'KAGOZ Backup'
+      );
+      showToast(
+        mode === 'native-saved'
+          ? 'Documents/KAGOZ ফোল্ডারে ব্যাকআপ সেভ হয়েছে'
+          : 'ব্যাকআপ ডাউনলোড হয়েছে'
+      );
+    } catch {
+      showToast('ব্যাকআপ তৈরি করা যায়নি');
+    }
   };
 
-  const handleExportText = () => {
+  const handleExportText = async () => {
     const activeList = notes.filter((n) => !n.trashed);
     if (activeList.length === 0) {
       showToast('ডাউনলোড করার মতো কোনো নোট নেই');
       return;
     }
-    const text = activeList
-      .map(
-        (n) =>
-          `# ${n.title || 'Untitled'}\nCollection: ${n.tag}\nUpdated: ${new Date(
-            n.updated
-          ).toLocaleString()}\n\n${n.body}\n\n--------------------\n`
-      )
-      .join('\n');
-    downloadBlob(
-      new Blob([text], { type: 'text/plain;charset=utf-8' }),
-      'kagoz-notes.txt'
-    );
-    showToast('TXT ফাইল ডাউনলোড হয়েছে');
+    try {
+      const text = activeList
+        .map(
+          (n) =>
+            `# ${n.title || 'Untitled'}\nCollection: ${n.tag}\nUpdated: ${new Date(
+              n.updated
+            ).toLocaleString()}\n\n${n.body}\n\n--------------------\n`
+        )
+        .join('\n');
+      const mode = await exportBlobFile(
+        new Blob([text], { type: 'text/plain;charset=utf-8' }),
+        'kagoz-notes.txt',
+        'KAGOZ Notes (TXT)'
+      );
+      showToast(
+        mode === 'native-saved'
+          ? 'Documents/KAGOZ ফোল্ডারে সেভ হয়েছে'
+          : 'TXT ফাইল ডাউনলোড হয়েছে'
+      );
+    } catch {
+      showToast('TXT তৈরি করা যায়নি');
+    }
   };
 
   const handleExportPdf = async (targetNote?: Note) => {
@@ -381,14 +420,18 @@ export default function App() {
         list.length === 1 && list[0].title.trim()
           ? `${list[0].title.trim().slice(0, 40).replace(/[/\\?%*:|"<>]/g, '-')}.pdf`
           : 'kagoz-notes.pdf';
-      await exportNotesToPdf(list, safeName);
-      showToast('PDF ডাউনলোড হয়েছে');
+      const mode = await exportNotesToPdf(list, safeName);
+      showToast(
+        mode === 'native-saved'
+          ? 'Documents/KAGOZ ফোল্ডারে PDF সেভ হয়েছে'
+          : 'PDF ডাউনলোড হয়েছে'
+      );
     } catch {
       showToast('PDF তৈরি করা যায়নি');
     }
   };
 
-  const handleExportSingleText = (target: Note) => {
+  const handleExportSingleText = async (target: Note) => {
     const title = target.title.trim() || 'Untitled';
     const text = `# ${title}\nCollection: ${target.tag}\nUpdated: ${new Date(
       target.updated
@@ -396,11 +439,34 @@ export default function App() {
     const safeName = target.title.trim()
       ? `${target.title.trim().slice(0, 40).replace(/[/\\?%*:|"<>]/g, '-')}.txt`
       : 'kagoz-note.txt';
-    downloadBlob(
-      new Blob([text], { type: 'text/plain;charset=utf-8' }),
-      safeName
-    );
-    showToast('TXT ফাইল ডাউনলোড হয়েছে');
+    try {
+      const mode = await exportBlobFile(
+        new Blob([text], { type: 'text/plain;charset=utf-8' }),
+        safeName,
+        title
+      );
+      showToast(
+        mode === 'native-saved'
+          ? 'Documents/KAGOZ ফোল্ডারে সেভ হয়েছে'
+          : 'TXT ফাইল ডাউনলোড হয়েছে'
+      );
+    } catch {
+      showToast('TXT তৈরি করা যায়নি');
+    }
+  };
+
+  const handleExportAttachment = async (filename: string, dataUrl: string) => {
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      const mode = await exportBlobFile(blob, filename, filename);
+      showToast(
+        mode === 'native-saved'
+          ? 'Documents/KAGOZ ফোল্ডারে ফাইল সেভ হয়েছে'
+          : 'ফাইল ডাউনলোড হয়েছে'
+      );
+    } catch {
+      showToast('ফাইল ডাউনলোড করা যায়নি');
+    }
   };
 
   const handleShareNote = async (target: Note) => {
@@ -492,7 +558,32 @@ export default function App() {
           archived: Boolean(n.archived),
           trashed: Boolean(n.trashed),
           updated: typeof n.updated === 'number' ? n.updated : Date.now(),
+          attachments: Array.isArray(n.attachments)
+            ? n.attachments.filter(
+                (a) =>
+                  a &&
+                  typeof a.id === 'string' &&
+                  (a.kind === 'photo' || a.kind === 'voice')
+              )
+            : [],
         }));
+
+        const mediaEntries: [string, string][] =
+          parsed.media && typeof parsed.media === 'object'
+            ? Object.entries(parsed.media).filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[0] === 'string' && typeof entry[1] === 'string'
+              )
+            : [];
+
+        const restoreMedia = async (replaceAll: boolean) => {
+          if (replaceAll) {
+            await clearAllMediaData();
+          }
+          await Promise.all(
+            mediaEntries.map(([id, dataUrl]) => saveMediaData(id, dataUrl))
+          );
+        };
 
         setConfirmDialog({
           title: 'ব্যাকআপ রিস্টোর',
@@ -501,18 +592,22 @@ export default function App() {
           confirmLabel: 'যোগ করুন',
           secondaryLabel: 'প্রতিস্থাপন করুন',
           onConfirm: () => {
-            setNotes((prev) => [...imported, ...prev]);
-            if (parsed.settings) {
-              setSettings((prev) => ({ ...prev, ...parsed.settings }));
-            }
-            showToast('ব্যাকআপ রিস্টোর হয়েছে');
+            void restoreMedia(false).then(() => {
+              setNotes((prev) => [...imported, ...prev]);
+              if (parsed.settings) {
+                setSettings((prev) => ({ ...prev, ...parsed.settings }));
+              }
+              showToast('ব্যাকআপ রিস্টোর হয়েছে');
+            });
           },
           onSecondary: () => {
-            setNotes(imported);
-            if (parsed.settings) {
-              setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
-            }
-            showToast('ব্যাকআপ রিস্টোর হয়েছে');
+            void restoreMedia(true).then(() => {
+              setNotes(imported);
+              if (parsed.settings) {
+                setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+              }
+              showToast('ব্যাকআপ রিস্টোর হয়েছে');
+            });
           },
         });
       } catch {
@@ -538,6 +633,13 @@ export default function App() {
       confirmLabel: 'খালি করুন',
       danger: true,
       onConfirm: () => {
+        notes
+          .filter((n) => n.trashed)
+          .forEach((n) => {
+            n.attachments?.forEach((a) => {
+              void deleteMediaData(a.id);
+            });
+          });
         setNotes((prev) => prev.filter((n) => !n.trashed));
         if (activeNote?.trashed) {
           setActiveId(null);
@@ -556,6 +658,7 @@ export default function App() {
       danger: true,
       onConfirm: () => {
         clearStorage();
+        void clearAllMediaData();
         setNotes(SEED_NOTES);
         setSettings(DEFAULT_SETTINGS);
         setLockState(DEFAULT_LOCK_STATE);
@@ -632,6 +735,10 @@ export default function App() {
             onExportPdf={handleExportPdf}
             onCopyNote={handleCopyNote}
             onShareNote={handleShareNote}
+            onExportAttachment={(name, dataUrl) =>
+              void handleExportAttachment(name, dataUrl)
+            }
+            onShowToast={showToast}
             visibleOnMobile={mobileEditorOpen}
           />
 
@@ -644,12 +751,13 @@ export default function App() {
             onChangePin={handleChangePin}
             onDisableLock={handleDisableLock}
             onLockNow={handleLockNow}
-            onExportBackup={handleExportBackup}
+            onExportBackup={() => void handleExportBackup()}
             onImportBackup={handleImportBackup}
-            onExportText={handleExportText}
-            onExportPdf={() => handleExportPdf()}
+            onExportText={() => void handleExportText()}
+            onExportPdf={() => void handleExportPdf()}
             onClearTrash={handleClearTrash}
             onResetAll={handleResetAll}
+            onShowToast={showToast}
             onClose={() => setSettingsOpen(false)}
           />
 

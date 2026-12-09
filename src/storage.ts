@@ -85,6 +85,16 @@ export function loadNotes(): Note[] {
       archived: Boolean(n.archived),
       trashed: Boolean(n.trashed),
       updated: typeof n.updated === 'number' ? n.updated : Date.now(),
+      attachments: Array.isArray(n.attachments)
+        ? n.attachments.filter(
+            (a: unknown) =>
+              a &&
+              typeof a === 'object' &&
+              typeof (a as { id?: unknown }).id === 'string' &&
+              ((a as { kind?: unknown }).kind === 'photo' ||
+                (a as { kind?: unknown }).kind === 'voice')
+          )
+        : [],
     }));
   } catch {
     return SEED_NOTES;

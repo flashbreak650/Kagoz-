@@ -1440,6 +1440,168 @@ select option {
   border-bottom: 0;
 }
 
+.kagoz-toolbtn.recording {
+  background: rgba(194, 70, 52, 0.14);
+  border-color: #c24634;
+  color: #c24634;
+}
+
+[data-theme="dark"] .kagoz-toolbtn.recording {
+  background: rgba(239, 138, 122, 0.16);
+  border-color: #ef8a7a;
+  color: #ef8a7a;
+}
+
+/* Voice & Photo Attachments inside NoteEditor */
+.kagoz-attachments {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.kagoz-attachments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 10px 'DM Mono', 'Noto Sans Bengali', monospace;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.kagoz-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.kagoz-photo-card {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  aspect-ratio: 4 / 3;
+}
+
+.kagoz-photo-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+}
+
+.kagoz-photo-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.kagoz-photo-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(23, 25, 19, 0.72);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.kagoz-voice-list {
+  display: grid;
+  gap: 8px;
+}
+
+.kagoz-voice-card {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.kagoz-voice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.kagoz-voice-card audio {
+  width: 100%;
+  height: 36px;
+}
+
+/* Camera Modal */
+.kagoz-camera-box {
+  margin-top: 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #101210;
+  border: 1px solid var(--line);
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+}
+
+.kagoz-camera-video {
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: cover;
+  display: block;
+}
+
+.kagoz-camera-fallback {
+  padding: 24px 16px;
+  text-align: center;
+  color: #e6e3d8;
+  font-size: 13px;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+/* Photo Lightbox */
+.kagoz-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(12, 14, 12, 0.92);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.kagoz-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #f4f0e5;
+  padding-bottom: 12px;
+}
+
+.kagoz-lightbox-imgwrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+.kagoz-lightbox-imgwrap img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
 .kagoz-toast {
   position: fixed;
   bottom: 20px;
@@ -1492,8 +1654,8 @@ body.compact .kagoz-list {
   }
   .kagoz-sidebar {
     min-height: auto;
-    height: 60px;
-    padding: 0 14px;
+    height: calc(60px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 14px 0;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -1542,10 +1704,10 @@ body.compact .kagoz-list {
     place-items: center;
   }
   .kagoz-list {
-    height: calc(100dvh - 60px);
+    height: calc(100dvh - 60px - env(safe-area-inset-top, 0px));
     min-height: 0;
     border: 0;
-    padding: 18px 16px;
+    padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     overflow: auto;
   }
   .kagoz-list.hide {
@@ -1563,11 +1725,11 @@ body.compact .kagoz-list {
   .kagoz-editor.mobileopen {
     display: flex;
     position: fixed;
-    inset: 60px 0 0;
+    inset: calc(60px + env(safe-area-inset-top, 0px)) 0 0;
     z-index: 20;
     min-height: 0;
-    height: calc(100dvh - 60px);
-    padding: 14px 16px 36px;
+    height: calc(100dvh - 60px - env(safe-area-inset-top, 0px));
+    padding: 14px 16px calc(36px + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
