@@ -75,9 +75,46 @@ jobs:
 
       - name: Build & sign Android Release APK
         run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle << 'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      all { ArtifactRepository repo ->
+                          if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('repo.maven.apache.org')) {
+                              repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+                          }
+                      }
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  all { ArtifactRepository repo ->
+                      if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('repo.maven.apache.org')) {
+                          repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+                      }
+                  }
+                  mavenCentral()
+              }
+          }
+          EOF
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease --max-workers=2; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Gradle build failed (attempt $attempt), retrying in 10s..."
+            sleep 10
+          done
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "Found APK: $UNSIGNED_APK"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
